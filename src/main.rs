@@ -12,12 +12,51 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder};
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("neu: {error}");
+        report(&error);
         std::process::exit(1);
     }
 }
 
-fn run() -> Result<()> {    tracing_subscriber::fmt()
+/// Where a GUI user will actually see a fatal startup error.
+///
+/// A double-clicked release build has no console, so a silent exit looks like a
+/// broken download. One dialog, plus the usual stderr line for terminal runs.
+fn report(error: &neu_browser::error::Error) {
+    eprintln!("neu: {error}");
+
+    #[cfg(windows)]
+    {
+        // Declared locally so this costs nothing on other platforms.
+        extern "system" {
+            fn MessageBoxW(hwnd: *mut core::ffi::c_void, text: *const u16, caption: *const u16,
+                           kind: u32) -> i32;
+        }
+
+        let body = format!(
+            "{error}\n\nIf neu has never run on this machine, install the WebView2 runtime:\n\
+             https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+        );
+        let body: Vec<u16> = body.encode_utf16().chain(std::iter::once(0)).collect();
+        let title: Vec<u16> = "neu Browser"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+
+        // SAFETY: both buffers are NUL-terminated and outlive the call, and a
+        // null owner window is valid for a standalone dialog.
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                body.as_ptr(),
+                title.as_ptr(),
+                0x0000_0010, // MB_ICONERROR
+            );
+        }
+    }
+}
+
+fn run() -> Result<()> {
+    tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),

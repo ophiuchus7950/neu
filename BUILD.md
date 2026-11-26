@@ -125,55 +125,32 @@ target/release/neu-browser.exe    # Windows
 
 ## Packaging
 
-### Linux (AppImage)
-```bash
-cargo install cargo-appimage
-cargo appimage --release
+Windows portable build, as produced by `.github/workflows/release.yml`:
+
+```powershell
+cargo build --release --locked
+$dir = "dist/neu-browser-windows-x86_64"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+Copy-Item target/release/neu-browser.exe $dir
+Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md $dir
+Compress-Archive -Path $dir -DestinationPath "dist/neu-browser-windows-x86_64.zip"
 ```
 
-### Linux (Flatpak)
+To publish a download, bump `version` in `Cargo.toml`, commit, then tag and push:
+
 ```bash
-flatpak-builder build-dir flatpak-manifest.yml --force-clean
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
-### Windows (MSI)
-```bash
-cargo install cargo-wix
-cargo wix --release
-```
-
-### macOS (DMG)
-```bash
-cargo install cargo-bundle
-cargo bundle --release --format dmg
-```
+The release workflow builds the zip and attaches it, along with the bare `neu-browser.exe`, to the
+GitHub release. macOS and Linux are not packaged: the code has branches for them but they are untested.
 
 ## CI/CD
 
-### GitHub Actions
-```yaml
-# .github/workflows/build.yml
-name: Build
-
-on: [push, pull_request]
-
-jobs:
-  build:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install dependencies
-        run: |
-          # Platform-specific deps
-      - name: Build
-        run: cargo build --release
-      - name: Test
-        run: cargo test
-```
+`.github/workflows/ci.yml` runs on every push and pull request: `cargo fmt --check`, clippy with
+`-D warnings`, `cargo test --release`, then a release build. `.github/workflows/release.yml` runs on `v*`
+tags and publishes the download. No other CI configuration is used.
 
 ## Troubleshooting
 

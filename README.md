@@ -7,12 +7,28 @@ is an HTML page rendered in its own webview, not a native GUI toolkit.
 
 Status: early development, built and tested on Windows (WebView2). The release binary is about 5.8 MB.
 
+## Download
+
+Get the newest build from [Releases](../../releases/latest). There is no installer and nothing else to fetch.
+
+1. Download `neu-browser-windows-x86_64.zip` (or the bare `neu-browser.exe`).
+2. Unzip anywhere and double-click `neu-browser.exe`.
+
+Windows 10 and 11 already include the WebView2 runtime the browser renders with. On older Windows,
+run the [WebView2 installer](https://go.microsoft.com/fwlink/p/?LinkId=2124703) once. The binary is
+unsigned, so SmartScreen may ask first: **More info → Run anyway**.
+
+Settings, history, bookmarks, and cached filter lists live in `%APPDATA%\neu-browser\`, never next to
+the executable, so the download folder can be moved or deleted freely.
+
 ## What works
 
 - **Tabs and chrome** — HTML tab strip, address bar, back/forward/reload, shields toggle, resources chip,
   and a dropdown menu below the strip.
-- **Ad blocking** — adblock-rust with EasyList/EasyPrivacy, per-site allowlist, cosmetic filtering, and an
-  embedded slim list so a fresh offline profile still blocks. Blocked navigations land on `neu://blocked/`.
+- **Ad blocking** — adblock-rust with an embedded Brave slim list (a reduced EasyList + EasyPrivacy), so a
+  fresh offline profile blocks out of the box; the full EasyList/EasyPrivacy lists can be fetched from
+  `neu://filters/`. Per-site allowlist, cosmetic filtering, and a `neu://blocked/` page for blocked
+  navigations.
 - **Internal pages** — new tab, settings, history, bookmarks, downloads, extensions, shields, blocked
   requests, filter lists, allowlist, adblock report, statistics, resources, and a not-found page.
 - **Resources panel** (`neu://resources/`) — Auto or Manual allocation, per-tab memory tier, CPU/network

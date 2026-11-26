@@ -1,0 +1,63 @@
+name: Release
+
+# Tag a commit and GitHub builds the portable Windows download for it:
+#   git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.85"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Build and publish (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "neu-browser-windows-x86_64"
+          $dir = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item target/release/neu-browser.exe $dir
+          Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md $dir
+          Compress-Archive -Path $dir -DestinationPath "dist/$name.zip"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            Portable Windows build. No installer, no extra downloads.
+
+            1. Download `neu-browser-windows-x86_64.zip` (or the bare `neu-browser.exe`).
+            2. Unzip anywhere and double-click `neu-browser.exe`.
+
+            Requires the WebView2 runtime, which ships with Windows 10 and 11. On older
+            versions run the [WebView2 installer](https://go.microsoft.com/fwlink/p/?LinkId=2124703)
+            once. The binary is unsigned, so SmartScreen may ask first: **More info → Run anyway**.
+
+            Settings and history are stored in `%APPDATA%\neu-browser\`, so the folder can be
+            moved or deleted at any time.
+          files: |
+            dist/neu-browser-windows-x86_64.zip
+            target/release/neu-browser.exe
