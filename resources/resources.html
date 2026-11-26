@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resources</title>
+<link rel="stylesheet" href="resources.css">
+</head>
+<body>
+<main class="pn">
+  <h2>Resources</h2>
+
+  <div class="sg" role="group" aria-label="Allocation mode">
+    <button data-mode="auto" id="modeAuto">Auto</button>
+    <button data-mode="manual" id="modeManual">Manual</button>
+  </div>
+
+  <div class="sec">Tab memory</div>
+  <div class="read" id="ceilingText">—</div>
+  <!-- ponytail: the fill is the tab count, not real bytes; per-tab memory is
+       not exposed by WebView2 without per-process accounting. -->
+  <div class="bar2"><b id="fill"></b></div>
+
+  <div class="wn" id="warning" hidden>
+    <span class="g" id="warningText">Tabs can be culled.</span>
+    <button class="bt" id="cull">Cull 3 idle tabs</button>
+  </div>
+
+  <div class="sec" id="tabHeading">Open tabs</div>
+  <div id="rows"></div>
+
+  <p class="note" id="autoNote">Auto manages tabs for you. Change a rule to tune it.</p>
+
+  <div class="sec">Auto rules</div>
+  <div id="rules"></div>
+
+  <div class="foot"><button class="bt" id="reset">Reset to defaults</button></div>
+</main>
+<script src="resources.js"></script>
+</body>
+</html>

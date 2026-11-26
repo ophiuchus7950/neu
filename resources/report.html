@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adblock Report - neu Browser</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #1a1a2e; --bg-secondary: #16213e; --bg-tertiary: #0f3460;
+            --accent: #1a73e8; --text-primary: #e8e8e8; --text-secondary: #a0a0a0;
+            --text-muted: #6a6a6a; --border: #2a2a4a;
+        }
+        @media (prefers-color-scheme: light) {
+            :root { --bg-primary: #f5f5f5; --bg-secondary: #ffffff; --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8; --text-primary: #1a1a1a; --text-secondary: #555;
+                --text-muted: #888; --border: #ddd; }
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        h1 { font-size: 1.75rem; font-weight: 700; }
+        .site-badge { background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 8px;
+            padding: 8px 16px; font-family: monospace; font-size: 0.9rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; }
+        .stat-value { font-size: 2.5rem; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+        .stat-label { color: var(--text-secondary); font-size: 0.9rem; }
+        .report-section { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 24px; }
+        .section-header { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 600; }
+        .section-content { padding: 20px; }
+        .filter-table { width: 100%; border-collapse: collapse; }
+        .filter-table th, .filter-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+        .filter-table th { color: var(--text-secondary); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .filter-table tr:last-child td { border-bottom: none; }
+        .filter-table tr:hover td { background: var(--bg-tertiary); }
+        .filter-type { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; }
+        .type-network { background: rgba(26, 115, 232, 0.2); color: var(--accent); }
+        .type-cosmetic { background: rgba(34, 160, 34, 0.2); color: #22a022; }
+        .type-scriptlet { background: rgba(200, 150, 0, 0.2); color: #c89600; }
+        .type-redirect { background: rgba(220, 50, 50, 0.2); color: #dc3232; }
+        .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); }
+        .empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Adblock Report</h1>
+            <div class="site-badge" id="siteBadge">example.com</div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="statBlocked">0</div>
+                <div class="stat-label">Blocked Requests</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statAllowed">0</div>
+                <div class="stat-label">Allowed Requests</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statCosmetic">0</div>
+                <div class="stat-label">Cosmetic Filters</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statScriptlets">0</div>
+                <div class="stat-label">Scriptlets</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statRedirects">0</div>
+                <div class="stat-label">Redirects</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statTotal">0</div>
+                <div class="stat-label">Total Requests</div>
+            </div>
+        </div>
+
+        <div class="report-section">
+            <div class="section-header">Network Requests Blocked</div>
+            <div class="section-content">
+                <table class="filter-table" id="blockedTable">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>URL / Selector</th>
+                            <th>Filter List</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="blockedBody">
+                        <tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No blocked requests recorded</p></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="report-section">
+            <div class="section-header">Cosmetic Filters Applied</div>
+            <div class="section-content">
+                <table class="filter-table" id="cosmeticTable">
+                    <thead>
+                        <tr>
+                            <th>Selector</th>
+                            <th>Action</th>
+                            <th>Filter List</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cosmeticBody">
+                        <tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No cosmetic filters applied</p></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="report-section">
+            <div class="section-header">Scriptlets Injected</div>
+            <div class="section-content">
+                <table class="filter-table" id="scriptletTable">
+                    <thead>
+                        <tr>
+                            <th>Scriptlet</th>
+                            <th>Arguments</th>
+                            <th>Filter List</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scriptletBody">
+                        <tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No scriptlets injected</p></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="report-section">
+            <div class="section-header">Redirects</div>
+            <div class="section-content">
+                <table class="filter-table" id="redirectTable">
+                    <thead>
+                        <tr>
+                            <th>Original URL</th>
+                            <th>Redirected To</th>
+                            <th>Filter List</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="redirectBody">
+                        <tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No redirects</p></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Get site from URL parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        const site = urlParams.get('site') || 'example.com';
+        document.getElementById('siteBadge').textContent = site;
+
+        // Load report data from adblock engine
+        async function loadReport() {
+            try {
+                if (window.neu && window.neu.adblock) {
+                    const result = await window.neu.adblock.getFiltersForUrl('https://' + site);
+                    renderReport(result);
+                }
+            } catch (e) {
+                console.warn('Failed to load report:', e);
+            }
+        }
+
+        function renderReport(data) {
+            // Update stats
+            document.getElementById('statBlocked').textContent = data.cosmeticFilters?.length || 0;
+            document.getElementById('statCosmetic').textContent = data.cosmeticFilters?.length || 0;
+            document.getElementById('statScriptlets').textContent = data.scriptlets?.length || 0;
+
+            // Render blocked requests table
+            renderBlockedTable(data.cosmeticFilters || []);
+            renderCosmeticTable(data.cosmeticFilters || []);
+            renderScriptletTable(data.scriptlets || []);
+        }
+
+        function renderBlockedTable(items) {
+            const body = document.getElementById('blockedBody');
+            if (items.length === 0) {
+                body.innerHTML = '<tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No blocked requests recorded</p></td></tr>';
+                return;
+            }
+
+            body.innerHTML = items.map(item => `
+                <tr>
+                    <td><span class="filter-type type-${item.is_exception ? 'cosmetic' : 'network'}">${item.is_exception ? 'Exception' : 'Blocked'}</span></td>
+                    <td>${escapeHtml(item.selector || item.url || 'N/A')}</td>
+                    <td>Filter List</td>
+                    <td>${new Date().toLocaleTimeString()}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderCosmeticTable(items) {
+            const body = document.getElementById('cosmeticBody');
+            if (items.length === 0) {
+                body.innerHTML = '<tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No cosmetic filters applied</p></td></tr>';
+                return;
+            }
+
+            body.innerHTML = items.map(item => `
+                <tr>
+                    <td><span class="filter-type type-cosmetic">${item.is_exception ? 'Exception' : 'Hide'}</span></td>
+                    <td>${escapeHtml(item.selector)}</td>
+                    <td>Filter List</td>
+                    <td>${new Date().toLocaleTimeString()}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderScriptletTable(items) {
+            const body = document.getElementById('scriptletBody');
+            if (items.length === 0) {
+                body.innerHTML = '<tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No scriptlets injected</p></td></tr>';
+                return;
+            }
+
+            body.innerHTML = items.map(item => `
+                <tr>
+                    <td><span class="filter-type type-scriptlet">${escapeHtml(item.name)}</span></td>
+                    <td>${escapeHtml(item.args.join(', '))}</td>
+                    <td>Filter List</td>
+                    <td>${new Date().toLocaleTimeString()}</td>
+                </tr>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Load report
+        loadReport();
+    </script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About - neu Browser</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #1a1a2e; --bg-secondary: #16213e; --bg-tertiary: #0f3460;
+            --accent: #1a73e8; --text-primary: #e8e8e8; --text-secondary: #a0a0a0;
+            --text-muted: #6a6a6a; --border: #2a2a4a;
+        }
+        @media (prefers-color-scheme: light) {
+            :root { --bg-primary: #f5f5f5; --bg-secondary: #ffffff; --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8; --text-primary: #1a1a1a; --text-secondary: #555;
+                --text-muted: #888; --border: #ddd; }
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary); min-height: 100vh;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 40px 20px; }
+        .container { max-width: 600px; text-align: center; }
+        .logo { width: 120px; height: 120px; margin: 0 auto 32px;
+            background: linear-gradient(135deg, var(--accent), #0d47a1);
+            border-radius: 24px; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 16px 48px rgba(0,0,0,0.3); }
+        .logo svg { width: 72px; height: 72px; }
+        h1 { font-size: 3rem; font-weight: 700; margin-bottom: 8px;
+            background: linear-gradient(135deg, var(--text-primary), var(--text-secondary));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .version { color: var(--text-secondary); font-size: 1.2rem; margin-bottom: 32px; }
+        .description { color: var(--text-secondary); line-height: 1.7; margin-bottom: 48px; max-width: 500px; margin-left: auto; margin-right: auto; }
+        .divider { width: 60px; height: 3px; background: linear-gradient(135deg, var(--accent), #0d47a1);
+            border-radius: 2px; margin: 0 auto 32px; }
+        .credits { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; margin-bottom: 48px; }
+        .credit-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 24px; text-align: left; }
+        .credit-icon { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), #0d47a1); display: flex; align-items: center; justify-content: center; margin-bottom: 16px; color: white; }
+        .credit-title { font-weight: 600; margin-bottom: 8px; }
+        .credit-desc { font-size: 0.9rem; color: var(--text-secondary); }
+        .links { display: flex; justify-content: center; gap: 24px; margin-bottom: 48px; }
+        .links a { color: var(--accent); text-decoration: none; font-weight: 500; transition: opacity 0.2s; }
+        .links a:hover { opacity: 0.8; text-decoration: underline; }
+        .legal { color: var(--text-muted); font-size: 0.85rem; line-height: 1.6; max-width: 500px; margin: 0 auto; }
+        .legal a { color: var(--text-secondary); text-decoration: none; }
+        .legal a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">
+            <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="32" height="32" rx="8" fill="white"/>
+                <path d="M16 8L24 16L16 24L8 16Z" fill="#1a73e8"/>
+            </svg>
+        </div>
+
+        <h1>neu Browser</h1>
+        <p class="version">Version 0.1.0</p>
+
+        <p class="description">
+            A minimal, high-performance web browser with integrated adblocking.
+            Built for speed, privacy, and a distraction-free browsing experience.
+        </p>
+
+        <div class="divider"></div>
+
+        <div class="credits">
+            <div class="credit-card">
+                <div class="credit-icon">🦀</div>
+                <div class="credit-title">Rust</div>
+                <div class="credit-desc">Memory-safe systems programming language powering the browser core</div>
+            </div>
+            <div class="credit-card">
+                <div class="credit-icon">🌐</div>
+                <div class="credit-title">tao & wry</div>
+                <div class="credit-desc">Cross-platform windowing and WebView abstraction</div>
+            </div>
+            <div class="credit-card">
+                <div class="credit-icon">🛡️</div>
+                <div class="credit-title">Brave Adblock</div>
+                <div class="credit-desc">High-performance adblocking engine (adblock-rust)</div>
+            </div>
+            <div class="credit-card">
+                <div class="credit-icon">🎨</div>
+                <div class="credit-title">egui</div>
+                <div class="credit-desc">Immediate-mode GUI for browser chrome</div>
+            </div>
+        </div>
+
+        <div class="links">
+            <a href="https://github.com/your-org/neu-browser" target="_blank">GitHub Repository</a>
+            <a href="neu://licenses">Licenses</a>
+            <a href="https://rust-lang.org" target="_blank">Rust</a>
+            <a href="https://brave.com" target="_blank">Brave</a>
+        </div>
+
+        <div class="legal">
+            <p>neu Browser is open source software released under the MPL-2.0 license.</p>
+            <p>Includes code from the Brave adblock-rust project (MPL-2.0).</p>
+            <p>Built with <a href="https://rust-lang.org">Rust</a>, <a href="https://tauri.app">tao/wry</a>, and <a href="https://github.com/emilk/egui">egui</a>.</p>
+        </div>
+    </div>
+</body>
+</html>

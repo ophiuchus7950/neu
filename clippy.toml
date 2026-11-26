@@ -1,0 +1,4 @@
+# Clippy configuration for neu-browser.
+# Lint levels live in Cargo.toml under [lints]; only thresholds live here.
+
+too-many-arguments-threshold = 8

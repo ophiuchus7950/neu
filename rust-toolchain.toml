@@ -1,0 +1,7 @@
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+
+[profile]
+rustfmt = { edition = "2021" }
+clippy = { edition = "2021" }

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>History - neu Browser</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #1a1a2e; --bg-secondary: #16213e; --bg-tertiary: #0f3460;
+            --accent: #1a73e8; --text-primary: #e8e8e8; --text-secondary: #a0a0a0;
+            --text-muted: #6a6a6a; --border: #2a2a4a;
+        }
+        @media (prefers-color-scheme: light) {
+            :root { --bg-primary: #f5f5f5; --bg-secondary: #ffffff; --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8; --text-primary: #1a1a1a; --text-secondary: #555;
+                --text-muted: #888; --border: #ddd; }
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; }
+        .container { max-width: 900px; margin: 0 auto; padding: 24px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        h1 { font-size: 1.75rem; font-weight: 700; }
+        .search-box { position: relative; max-width: 400px; }
+        .search-box input { width: 100%; padding: 10px 14px 10px 44px; border: 1px solid var(--border);
+            border-radius: 8px; background: var(--bg-secondary); color: var(--text-primary);
+            font-size: 0.95rem; outline: none; }
+        .search-box input:focus { border-color: var(--accent); }
+        .search-box svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+            color: var(--text-muted); pointer-events: none; }
+        .history-list { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .history-group { border-bottom: 1px solid var(--border); }
+        .history-group:last-child { border-bottom: none; }
+        .group-header { padding: 12px 20px; background: var(--bg-tertiary); font-weight: 600; color: var(--text-secondary); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .history-item { display: flex; align-items: center; gap: 16px; padding: 14px 20px; transition: background 0.2s; }
+        .history-item:hover { background: var(--bg-tertiary); }
+        .history-favicon { width: 20px; height: 20px; border-radius: 4px; flex-shrink: 0; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; }
+        .history-info { flex: 1; min-width: 0; }
+        .history-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+        .history-url { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .history-time { color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
+        .history-actions { opacity: 0; transition: opacity 0.2s; }
+        .history-item:hover .history-actions { opacity: 1; }
+        .icon-btn { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--bg-primary); color: var(--text-secondary); cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .icon-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); border-color: var(--accent); }
+        .icon-btn svg { width: 16px; height: 16px; }
+        .empty-state { text-align: center; padding: 64px 24px; color: var(--text-muted); }
+        .empty-state svg { width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5; }
+        .toolbar { display: flex; gap: 8px; margin-bottom: 24px; }
+        .btn { padding: 10px 20px; border-radius: 8px; font-size: 0.9rem; font-weight: 500; cursor: pointer;
+            border: none; transition: all 0.2s; }
+        .btn-secondary { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: var(--border); }
+        .btn-danger { background: #dc3232; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>History</h1>
+            <div class="search-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+                </svg>
+                <input type="text" id="searchInput" placeholder="Search history..." autocomplete="off">
+            </div>
+        </div>
+
+        <div class="toolbar">
+            <button class="btn btn-secondary" onclick="clearHistory()">Clear History</button>
+        </div>
+
+        <div class="history-list" id="historyList">
+            <div class="empty-state">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 6v6l4 2"/>
+                </svg>
+                <p>No history yet</p>
+                <p style="font-size: 0.9rem; margin-top: 8px;">Your browsing history will appear here</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const historyList = document.getElementById('historyList');
+        const searchInput = document.getElementById('searchInput');
+
+        // Mock history data
+        const mockHistory = [
+            { title: 'GitHub', url: 'https://github.com', time: 'Today, 10:30 AM', favicon: '🐙' },
+            { title: 'Brave Search', url: 'https://search.brave.com', time: 'Today, 9:15 AM', favicon: '🔍' },
+            { title: 'Rust Programming Language', url: 'https://rust-lang.org', time: 'Yesterday, 4:30 PM', favicon: '🦀' },
+            { title: 'MDN Web Docs', url: 'https://developer.mozilla.org', time: 'Yesterday, 2:00 PM', favicon: '📚' },
+            { title: 'Stack Overflow', url: 'https://stackoverflow.com', time: '2 days ago', favicon: '📋' },
+        ];
+
+        function renderHistory(items) {
+            if (items.length === 0) {
+                historyList.innerHTML = `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5;">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M12 6v6l4 2"/>
+                        </svg>
+                        <p>No history found</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Group by date
+            const groups = {};
+            items.forEach(item => {
+                const date = item.time.split(',')[0];
+                if (!groups[date]) groups[date] = [];
+                groups[date].push(item);
+            });
+
+            historyList.innerHTML = Object.entries(groups).map(([date, items]) => `
+                <div class="history-group">
+                    <div class="group-header">${date}</div>
+                    ${items.map(item => `
+                        <div class="history-item">
+                            <div class="history-favicon">${item.favicon || '🌐'}</div>
+                            <div class="history-info">
+                                <div class="history-title">${escapeHtml(item.title)}</div>
+                                <div class="history-url">${escapeHtml(item.url)}</div>
+                            </div>
+                            <span class="history-time">${item.time.split(',').slice(1).join(',').trim()}</span>
+                            <div class="history-actions">
+                                <button class="icon-btn" title="Open in new tab">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                                        <polyline points="15 3 21 3 21 9"/>
+                                        <line x1="10" y1="14" x2="21" y2="3"/>
+                                    </svg>
+                                </button>
+                                <button class="icon-btn" title="Delete">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="3 6 5 6 21 6"/>
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Search filter
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const filtered = mockHistory.filter(item =>
+                item.title.toLowerCase().includes(query) ||
+                item.url.toLowerCase().includes(query)
+            );
+            renderHistory(filtered);
+        });
+
+        // Initial render
+        renderHistory(mockHistory);
+
+        function clearHistory() {
+            if (confirm('Clear all browsing history?')) {
+                console.log('Clear history');
+                renderHistory([]);
+            }
+        }
+    </script>
+</body>
+</html>

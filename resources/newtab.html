@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Tab - neu Browser</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-tertiary: #0f3460;
+            --accent: #1a73e8;
+            --accent-hover: #155ab6;
+            --text-primary: #e8e8e8;
+            --text-secondary: #a0a0a0;
+            --text-muted: #6a6a6a;
+            --border: #2a2a4a;
+            --shadow: rgba(0, 0, 0, 0.3);
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg-primary: #f5f5f5;
+                --bg-secondary: #ffffff;
+                --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8;
+                --accent-hover: #155ab6;
+                --text-primary: #1a1a1a;
+                --text-secondary: #555555;
+                --text-muted: #888888;
+                --border: #dddddd;
+                --shadow: rgba(0, 0, 0, 0.1);
+            }
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            text-align: center;
+        }
+
+        .logo {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 24px;
+            background: linear-gradient(135deg, var(--accent), #0d47a1);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 32px var(--shadow);
+        }
+
+        .logo svg {
+            width: 48px;
+            height: 48px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, var(--text-primary), var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            margin-bottom: 48px;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .search-container {
+            margin-bottom: 48px;
+        }
+
+        .search-box {
+            position: relative;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 16px 20px;
+            padding-left: 56px;
+            font-size: 1.1rem;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            outline: none;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 16px var(--shadow);
+        }
+
+        .search-box input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 4px 24px var(--shadow), 0 0 0 3px var(--accent-alpha, rgba(26, 115, 232, 0.2));
+        }
+
+        .search-box input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .shortcuts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 16px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .shortcut {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 16px;
+            text-decoration: none;
+            color: var(--text-primary);
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .shortcut:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px var(--shadow);
+        }
+
+        .shortcut-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), #0d47a1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        .shortcut-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .shortcut-url {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .footer {
+            margin-top: 48px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        .shields-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 8px 16px;
+            margin-top: 16px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .shields-badge .shield-icon {
+            width: 16px;
+            height: 16px;
+            color: var(--accent);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .container > * {
+            animation: fadeIn 0.6s ease-out forwards;
+        }
+
+        .container > *:nth-child(1) { animation-delay: 0ms; }
+        .container > *:nth-child(2) { animation-delay: 100ms; }
+        .container > *:nth-child(3) { animation-delay: 200ms; }
+        .container > *:nth-child(4) { animation-delay: 300ms; }
+        .container > *:nth-child(5) { animation-delay: 400ms; }
+        .container > *:nth-child(6) { animation-delay: 500ms; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">
+            <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="32" height="32" rx="8" fill="white"/>
+                <path d="M16 8L24 16L16 24L8 16Z" fill="#1a73e8"/>
+            </svg>
+        </div>
+
+        <h1>neu Browser</h1>
+        <p class="subtitle">A minimal, high-performance browser with integrated adblocking. Fast, private, and distraction-free.</p>
+
+        <div class="search-container">
+            <div class="search-box">
+                <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/>
+                    <path d="M21 21l-4.35-4.35"/>
+                </svg>
+                <input type="text" id="searchInput" placeholder="Search or enter address" autocomplete="off" spellcheck="false">
+            </div>
+        </div>
+
+        <div class="shortcuts" id="shortcutsGrid">
+            <!-- Populated by JavaScript -->
+        </div>
+
+        <div class="shields-badge">
+            <svg class="shield-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            <span id="shieldsStatus">Shields Up</span>
+        </div>
+
+        <div class="footer">
+            <p>neu Browser v0.1.0 • Built with Rust, tao, wry & Brave adblock engine</p>
+            <p><a href="https://github.com/your-org/neu-browser" target="_blank">GitHub</a> • <a href="neu://about">About</a> • <a href="neu://settings">Settings</a></p>
+        </div>
+    </div>
+
+    <script>
+        // Search functionality
+        const searchInput = document.getElementById('searchInput');
+        const shortcutsGrid = document.getElementById('shortcutsGrid');
+        const shieldsStatus = document.getElementById('shieldsStatus');
+
+        // Default search engine
+        const DEFAULT_SEARCH = 'https://search.brave.com/search?q=';
+
+        // Load shortcuts from storage or use defaults
+        let shortcuts = [];
+
+        async function loadShortcuts() {
+            try {
+                if (window.neu && window.neu.config) {
+                    const result = await window.neu.config.get('browser.shortcuts');
+                    if (result && Array.isArray(result)) {
+                        shortcuts = result;
+                    }
+                }
+            } catch (e) {
+                console.warn('Failed to load shortcuts:', e);
+            }
+            renderShortcuts();
+        }
+
+        function renderShortcuts() {
+            if (shortcuts.length === 0) {
+                shortcuts = [
+                    { title: 'Brave Search', url: 'https://search.brave.com', icon: '🔍' },
+                    { title: 'GitHub', url: 'https://github.com', icon: '🐙' },
+                    { title: 'YouTube', url: 'https://youtube.com', icon: '▶️' },
+                    { title: 'Twitter', url: 'https://twitter.com', icon: '🐦' },
+                    { title: 'Reddit', url: 'https://reddit.com', icon: '🔴' },
+                    { title: 'Gmail', url: 'https://mail.google.com', icon: '📧' },
+                ];
+            }
+
+            shortcutsGrid.innerHTML = shortcuts.map(s => `
+                <a href="${s.url}" class="shortcut" target="_blank">
+                    <div class="shortcut-icon">${s.icon}</div>
+                    <span class="shortcut-title">${s.title}</span>
+                    <span class="shortcut-url">${new URL(s.url).hostname}</span>
+                </a>
+            `).join('');
+        }
+
+        // Search handling
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const query = searchInput.value.trim();
+                if (query) {
+                    // Check if it's a URL
+                    if (isValidUrl(query)) {
+                        window.location.href = query;
+                    } else {
+                        window.location.href = DEFAULT_SEARCH + encodeURIComponent(query);
+                    }
+                }
+            }
+        });
+
+        function isValidUrl(string) {
+            try {
+                const url = new URL(string);
+                return url.protocol === 'http:' || url.protocol === 'https:';
+            } catch (_) {
+                return false;
+            }
+        }
+
+        // Focus search input on load
+        searchInput.focus();
+
+        // Load adblock stats
+        async function loadAdblockStats() {
+            try {
+                if (window.neu && window.neu.adblock) {
+                    const stats = await window.neu.adblock.getStats();
+                    shieldsStatus.textContent = `Blocked ${stats.requestsBlocked.toLocaleString()} • Allowed ${stats.requestsAllowed.toLocaleString()}`;
+                }
+            } catch (e) {
+                shieldsStatus.textContent = 'Shields Up';
+            }
+        }
+
+        loadShortcuts();
+        loadAdblockStats();
+
+        // Refresh stats periodically
+        setInterval(loadAdblockStats, 30000);
+
+        // Handle neu:// protocol links
+        document.addEventListener('click', (e) => {
+            const link = e.target.closest('a[href^="neu://"]');
+            if (link) {
+                e.preventDefault();
+                // Would navigate via IPC
+                console.log('Navigate to:', link.href);
+            }
+        });
+    </script>
+</body>
+</html>

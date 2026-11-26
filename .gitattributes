@@ -1,0 +1,2 @@
+# Normalize line endings on commit so Windows checkouts match CI.
+* text=auto eol=lf

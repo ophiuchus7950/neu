@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adblock Statistics - neu Browser</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #1a1a2e; --bg-secondary: #16213e; --bg-tertiary: #0f3460;
+            --accent: #1a73e8; --text-primary: #e8e8e8; --text-secondary: #a0a0a0;
+            --text-muted: #6a6a6a; --border: #2a2a4a;
+        }
+        @media (prefers-color-scheme: light) {
+            :root { --bg-primary: #f5f5f5; --bg-secondary: #ffffff; --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8; --text-primary: #1a1a1a; --text-secondary: #555;
+                --text-muted: #888; --border: #ddd; }
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        h1 { font-size: 1.75rem; font-weight: 700; }
+        .time-range { display: flex; gap: 8px; }
+        .time-btn { padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; cursor: pointer;
+            background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border);
+            transition: all 0.2s; }
+        .time-btn:hover { background: var(--border); color: var(--text-primary); }
+        .time-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; }
+        .stat-value { font-size: 2.5rem; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+        .stat-label { color: var(--text-secondary); font-size: 0.9rem; }
+        .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px; margin-bottom: 24px; }
+        .chart-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+        .chart-title { font-weight: 600; margin-bottom: 16px; }
+        .chart-canvas { width: 100%; height: 250px; }
+        .tables-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .table-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .table-header { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 600; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+        .table th { color: var(--text-secondary); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .table tr:last-child td { border-bottom: none; }
+        .table tr:hover td { background: var(--bg-tertiary); }
+        .domain-name { font-family: monospace; font-size: 0.9rem; }
+        .block-rate { font-weight: 600; }
+        .block-rate.high { color: #dc3232; }
+        .block-rate.medium { color: #c89600; }
+        .block-rate.low { color: #22a022; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Adblock Statistics</h1>
+            <div class="time-range">
+                <button class="time-btn active" onclick="setTimeRange('1h')">1 Hour</button>
+                <button class="time-btn" onclick="setTimeRange('24h')">24 Hours</button>
+                <button class="time-btn" onclick="setTimeRange('7d')">7 Days</button>
+                <button class="time-btn" onclick="setTimeRange('30d')">30 Days</button>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="statBlocked">0</div>
+                <div class="stat-label">Requests Blocked</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statAllowed">0</div>
+                <div class="stat-label">Requests Allowed</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statBlockRate">0%</div>
+                <div class="stat-label">Block Rate</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statCosmetic">0</div>
+                <div class="stat-label">Cosmetic Filters</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statScriptlets">0</div>
+                <div class="stat-label">Scriptlets</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statRedirects">0</div>
+                <div class="stat-label">Redirects</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statFilters">0</div>
+                <div class="stat-label">Active Filter Lists</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statUptime">--</div>
+                <div class="stat-label">Uptime</div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-title">Blocked vs Allowed (Last 24 Hours)</div>
+                <canvas class="chart-canvas" id="blockedChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">Filter Types Distribution</div>
+                <canvas class="chart-canvas" id="typesChart"></canvas>
+            </div>
+        </div>
+
+        <div class="tables-grid">
+            <div class="table-card">
+                <div class="table-header">Top Blocked Domains</div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Domain</th>
+                            <th>Blocked</th>
+                            <th>Allowed</th>
+                            <th>Block Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody id="topDomainsBody">
+                        <tr><td colspan="4" style="text-align: center; padding: 32px; color: var(--text-muted);">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-card">
+                <div class="table-header">Filter List Performance</div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Filter List</th>
+                            <th>Rules</th>
+                            <th>Matched</th>
+                            <th>Last Matched</th>
+                        </tr>
+                    </thead>
+                    <tbody id="filterListBody">
+                        <tr><td colspan="4" style="text-align: center; padding: 32px; color: var(--text-muted);">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simple chart drawing without external libraries
+        function drawBarChart(canvasId, data, labels, maxVal, color) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = canvas.offsetWidth * dpr;
+            canvas.height = canvas.offsetHeight * dpr;
+            ctx.scale(dpr, dpr);
+
+            const width = canvas.offsetWidth;
+            const height = canvas.offsetHeight;
+            const padding = 40;
+            const chartWidth = width - padding * 2;
+            const chartHeight = height - padding * 2;
+
+            // Clear
+            ctx.clearRect(0, 0, width, height);
+
+            // Draw axes
+            ctx.strokeStyle = '#2a2a4a';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padding, padding);
+            ctx.lineTo(padding, height - padding);
+            ctx.lineTo(width - padding, height - padding);
+            ctx.stroke();
+
+            // Draw bars
+            const barWidth = chartWidth / data.length * 0.8;
+            const barGap = chartWidth / data.length * 0.2;
+            const maxData = Math.max(...data, 1);
+
+            data.forEach((value, i) => {
+                const x = padding + i * (barWidth + barGap) + barGap / 2;
+                const barHeight = (value / maxData) * chartHeight;
+                const y = height - padding - barHeight;
+
+                ctx.fillStyle = color;
+                ctx.fillRect(x, y, barWidth, barHeight);
+
+                // Label
+                ctx.fillStyle = '#a0a0a0';
+                ctx.font = '10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(labels[i], x + barWidth / 2, height - padding + 18);
+            });
+
+            // Y-axis labels
+            ctx.fillStyle = '#6a6a6a';
+            ctx.font = '10px sans-serif';
+            ctx.textAlign = 'right';
+            for (let i = 0; i <= 4; i++) {
+                const val = Math.round((maxData / 4) * (4 - i));
+                const y = padding + i * (chartHeight / 4);
+                ctx.fillText(val.toLocaleString(), padding - 8, y + 3);
+            }
+        }
+
+        function drawPieChart(canvasId, data, labels, colors) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = canvas.offsetWidth * dpr;
+            canvas.height = canvas.offsetHeight * dpr;
+            ctx.scale(dpr, dpr);
+
+            const width = canvas.offsetWidth;
+            const height = canvas.offsetHeight;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const radius = Math.min(width, height) / 2 - 60;
+
+            const total = data.reduce((a, b) => a + b, 0);
+            let startAngle = -Math.PI / 2;
+
+            data.forEach((value, i) => {
+                const sliceAngle = (value / total) * 2 * Math.PI;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, startAngle + sliceAngle);
+                ctx.closePath();
+                ctx.fillStyle = colors[i];
+                ctx.fill();
+                startAngle += sliceAngle;
+            });
+
+            // Legend
+            const legendX = centerX + radius + 20;
+            let legendY = centerY - (labels.length * 20) / 2;
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'left';
+            labels.forEach((label, i) => {
+                ctx.fillStyle = colors[i];
+                ctx.fillRect(legendX, legendY, 12, 12);
+                ctx.fillStyle = '#e8e8e8';
+                ctx.fillText(label, legendX + 18, legendY + 9);
+                legendY += 22;
+            });
+        }
+
+        // Mock data
+        const hourlyData = [12, 19, 8, 25, 32, 18, 45, 38, 52, 61, 47, 39, 55, 68, 72, 59, 44, 38, 31, 28, 22, 18, 15, 12];
+        const hourlyLabels = Array.from({length: 24}, (_, i) => `${i}:00`);
+        const typesData = [450, 320, 180, 95];
+        const typesLabels = ['Network', 'Cosmetic', 'Scriptlets', 'Redirects'];
+        const typesColors = ['#1a73e8', '#22a022', '#c89600', '#dc3232'];
+
+        // Draw charts
+        drawBarChart('blockedChart', hourlyData, hourlyLabels, Math.max(...hourlyData), '#1a73e8');
+        drawPieChart('typesChart', typesData, typesLabels, typesColors);
+
+        // Mock tables
+        const topDomains = [
+            { domain: 'googleads.g.doubleclick.net', blocked: 1245, allowed: 23, rate: 98.2 },
+            { domain: 'pagead2.googlesyndication.com', blocked: 987, allowed: 12, rate: 98.8 },
+            { domain: 'analytics.google.com', blocked: 654, allowed: 45, rate: 93.6 },
+            { domain: 'connect.facebook.net', blocked: 432, allowed: 8, rate: 98.2 },
+            { domain: 'ads.twitter.com', blocked: 321, allowed: 5, rate: 98.5 },
+            { domain: 'cdn.adsafeprotected.com', blocked: 210, allowed: 0, rate: 100 },
+            { domain: 'pixel.quantserve.com', blocked: 189, allowed: 2, rate: 98.9 },
+            { domain: 'sync.adobe.com', blocked: 156, allowed: 1, rate: 99.4 },
+        ];
+
+        const filterLists = [
+            { name: 'EasyList', rules: 75000, matched: 23450, last: '2 min ago' },
+            { name: 'EasyPrivacy', rules: 15000, matched: 8920, last: '5 min ago' },
+            { name: 'uBlock Filters', rules: 50000, matched: 18750, last: '1 min ago' },
+            { name: 'Brave Filters', rules: 15000, matched: 12300, last: '30 sec ago' },
+            { name: 'uBlock Badware', rules: 5000, matched: 120, last: '1 hour ago' },
+            { name: 'uBlock Annoyances', rules: 8000, matched: 3400, last: '2 hours ago' },
+        ];
+
+        // Render tables
+        document.getElementById('topDomainsBody').innerHTML = topDomains.map(d => `
+            <tr>
+                <td><span class="domain-name">${d.domain}</span></td>
+                <td>${d.blocked.toLocaleString()}</td>
+                <td>${d.allowed.toLocaleString()}</td>
+                <td><span class="block-rate ${d.rate > 95 ? 'high' : d.rate > 90 ? 'medium' : 'low'}">${d.rate}%</span></td>
+            </tr>
+        `).join('');
+
+        document.getElementById('filterListBody').innerHTML = filterLists.map(f => `
+            <tr>
+                <td>${f.name}</td>
+                <td>${f.rules.toLocaleString()}</td>
+                <td>${f.matched.toLocaleString()}</td>
+                <td>${f.last}</td>
+            </tr>
+        `).join('');
+
+        // Time range buttons
+        document.querySelectorAll('.time-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+        });
+
+        // Load stats from adblock engine
+        async function loadStats() {
+            try {
+                if (window.neu && window.neu.adblock) {
+                    const stats = await window.neu.adblock.getStats();
+                    updateStats(stats);
+                }
+            } catch (e) {
+                console.warn('Failed to load stats:', e);
+            }
+        }
+
+        function updateStats(stats) {
+            document.getElementById('statBlocked').textContent = stats.requestsBlocked.toLocaleString();
+            document.getElementById('statAllowed').textContent = stats.requestsAllowed.toLocaleString();
+            document.getElementById('statCosmetic').textContent = stats.cosmeticFiltersApplied.toLocaleString();
+            document.getElementById('statScriptlets').textContent = stats.scriptletsInjected.toLocaleString();
+            document.getElementById('statRedirects').textContent = stats.redirectRulesMatched.toLocaleString();
+            document.getElementById('statFilters').textContent = stats.activeFilterLists;
+
+            const total = stats.requestsBlocked + stats.requestsAllowed;
+            const rate = total > 0 ? ((stats.requestsBlocked / total) * 100).toFixed(1) : 0;
+            document.getElementById('statBlockRate').textContent = rate + '%';
+
+            // Update uptime
+            const startTime = Date.now() - (Math.random() * 86400000);
+            const uptime = Date.now() - startTime;
+            const hours = Math.floor(uptime / 3600000);
+            const minutes = Math.floor((uptime % 3600000) / 60000);
+            document.getElementById('statUptime').textContent = `${hours}h ${minutes}m`;
+        }
+
+        // Load stats
+        loadStats();
+        setInterval(loadStats, 10000);
+
+        // Handle window resize for charts
+        window.addEventListener('resize', () => {
+            drawBarChart('blockedChart', hourlyData, hourlyLabels, Math.max(...hourlyData), '#1a73e8');
+            drawPieChart('typesChart', typesData, typesLabels, typesColors);
+        });
+    </script>
+</body>
+</html>

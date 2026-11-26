@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shields - neu Browser</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #1a1a2e; --bg-secondary: #16213e; --bg-tertiary: #0f3460;
+            --accent: #1a73e8; --accent-hover: #155ab6; --text-primary: #e8e8e8;
+            --text-secondary: #a0a0a0; --text-muted: #6a6a6a; --border: #2a2a4a;
+            --success: #22a022; --warning: #c89600; --error: #dc3232;
+        }
+        @media (prefers-color-scheme: light) {
+            :root { --bg-primary: #f5f5f5; --bg-secondary: #ffffff; --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8; --text-primary: #1a1a1a; --text-secondary: #555;
+                --text-muted: #888; --border: #ddd; }
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; padding: 20px; }
+        .panel { max-width: 360px; margin: 0 auto; background: var(--bg-secondary);
+            border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+        .panel-header { display: flex; align-items: center; justify-content: space-between;
+            padding: 20px; border-bottom: 1px solid var(--border); }
+        .panel-title { display: flex; align-items: center; gap: 10px; }
+        .shield-icon { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), #0d47a1);
+            display: flex; align-items: center; justify-content: center; color: white; }
+        .site-url { color: var(--text-secondary); font-size: 0.85rem; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .panel-close { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+            background: var(--bg-primary); color: var(--text-secondary); cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .panel-close:hover { background: var(--bg-tertiary); color: var(--text-primary); border-color: var(--accent); }
+        .stats-summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 16px 20px;
+            background: var(--bg-tertiary); border-bottom: 1px solid var(--border); }
+        .stat { text-align: center; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+        .stat-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .controls { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+        .control-group { display: flex; flex-direction: column; gap: 8px; }
+        .control-label { display: flex; align-items: center; justify-content: space-between; }
+        .control-name { font-weight: 500; }
+        .control-count { font-size: 0.75rem; color: var(--accent); font-weight: 600; }
+        .toggle { position: relative; width: 44px; height: 24px; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: var(--border); transition: .3s; border-radius: 24px; }
+        .toggle-slider:before { position: absolute; content: ""; height: 16px; width: 16px;
+            left: 4px; bottom: 4px; background-color: white; transition: .3s; border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .toggle input:checked + .toggle-slider { background-color: var(--accent); }
+        .toggle input:checked + .toggle-slider:before { transform: translateX(20px); }
+        .control-desc { font-size: 0.8rem; color: var(--text-muted); }
+        .divider { height: 1px; background: var(--border); margin: 8px 0; }
+        .site-settings { padding: 0 20px 20px; }
+        .section-title { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+        .site-control { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
+        .site-control-info { display: flex; flex-direction: column; gap: 2px; }
+        .site-control-name { font-weight: 500; font-size: 0.9rem; }
+        .site-control-desc { font-size: 0.75rem; color: var(--text-muted); }
+        .footer { padding: 16px 20px; border-top: 1px solid var(--border); display: flex; gap: 12px; }
+        .footer-btn { flex: 1; padding: 10px; border-radius: 8px; font-size: 0.85rem; font-weight: 500;
+            cursor: pointer; border: none; transition: all 0.2s; text-align: center; }
+        .footer-btn-primary { background: var(--accent); color: white; }
+        .footer-btn-primary:hover { background: var(--accent-hover); }
+        .footer-btn-secondary { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); }
+        .footer-btn-secondary:hover { background: var(--border); }
+    </style>
+</head>
+<body>
+    <div class="panel" id="shieldsPanel">
+        <div class="panel-header">
+            <div class="panel-title">
+                <div class="shield-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                </div>
+                <div>
+                    <div style="font-weight: 600;">Shields Up</div>
+                    <div class="site-url" id="siteUrl">example.com</div>
+                </div>
+            </div>
+            <button class="panel-close" onclick="closePanel()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
+        </div>
+
+        <div class="stats-summary">
+            <div class="stat">
+                <div class="stat-value" id="statBlocked">0</div>
+                <div class="stat-label">Blocked</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="statTrackers">0</div>
+                <div class="stat-label">Trackers</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <div class="control-label">
+                    <span class="control-name">Adblock</span>
+                    <span class="control-count" id="countAdblock">0</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="toggleAdblock" checked onchange="toggleSetting('adblock', this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+                <div class="control-desc">Block ads and malicious content</div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span class="control-name">Trackers & Ads</span>
+                    <span class="control-count" id="countTrackers">0</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="toggleTrackers" checked onchange="toggleSetting('trackers', this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+                <div class="control-desc">Block trackers and analytics scripts</div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span class="control-name">Third-party Cookies</span>
+                    <span class="control-count" id="countCookies">0</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="toggleCookies" checked onchange="toggleSetting('cookies', this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+                <div class="control-desc">Block cross-site tracking cookies</div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span class="control-name">Fingerprinting</span>
+                    <span class="control-count" id="countFingerprinting">0</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="toggleFingerprinting" checked onchange="toggleSetting('fingerprinting', this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+                <div class="control-desc">Prevent browser fingerprinting</div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span class="control-name">Cosmetic Filters</span>
+                    <span class="control-count" id="countCosmetic">0</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="toggleCosmetic" checked onchange="toggleSetting('cosmetic', this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+                <div class="control-desc">Hide ad elements on pages</div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span class="control-name">Scripts</span>
+                    <span class="control-count" id="countScripts">0</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="toggleScripts" onchange="toggleSetting('scripts', this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+                <div class="control-desc">Block third-party scripts</div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span class="control-name">HTTPS Upgrade</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="toggleHttps" checked onchange="toggleSetting('https', this.checked)">
+                    <span class="toggle-slider"></span>
+                </label>
+                <div class="control-desc">Upgrade connections to HTTPS</div>
+            </div>
+        </div>
+
+        <div class="site-settings">
+            <div class="section-title">Site Settings</div>
+            <div class="site-control">
+                <div class="site-control-info">
+                    <span class="site-control-name">Permissions</span>
+                    <span class="site-control-desc">Camera, microphone, location, notifications</span>
+                </div>
+                <button class="footer-btn footer-btn-secondary" style="padding: 8px 16px; font-size: 0.8rem;">Manage</button>
+            </div>
+            <div class="site-control">
+                <div class="site-control-info">
+                    <span class="site-control-name">Cookies</span>
+                    <span class="site-control-desc">Site data and permissions</span>
+                </div>
+                <button class="footer-btn footer-btn-secondary" style="padding: 8px 16px; font-size: 0.8rem;">Manage</button>
+            </div>
+        </div>
+
+        <div class="footer">
+            <button class="footer-btn footer-btn-secondary" onclick="openSettings()">Settings</button>
+            <button class="footer-btn footer-btn-primary" onclick="viewReport()">View Report</button>
+        </div>
+    </div>
+
+    <script>
+        // Get site from URL parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        const site = urlParams.get('site') || 'example.com';
+        document.getElementById('siteUrl').textContent = site;
+
+        // Load stats from adblock engine
+        async function loadStats() {
+            try {
+                if (window.neu && window.neu.adblock) {
+                    const filters = await window.neu.adblock.getFiltersForUrl('https://' + site);
+                    // Update counts based on filters
+                    updateCounts(filters.cosmeticFilters || [], filters.scriptlets || []);
+                }
+            } catch (e) {
+                console.warn('Failed to load shields stats:', e);
+            }
+        }
+
+        function updateCounts(cosmetic, scriptlets) {
+            // Update UI counts
+            document.getElementById('countAdblock').textContent = cosmetic.filter(f => !f.is_exception).length;
+            document.getElementById('countTrackers').textContent = scriptlets.length;
+            document.getElementById('countCosmetic').textContent = cosmetic.length;
+        }
+
+        function toggleSetting(name, enabled) {
+            console.log('Toggle', name, enabled);
+            if (window.neu && window.neu.adblock) {
+                // Would call adblock API
+            }
+        }
+
+        function closePanel() {
+            window.close();
+        }
+
+        function openSettings() {
+            if (window.neu && window.neu.tab) {
+                window.neu.tab.navigate('neu://settings?section=adblock');
+            }
+        }
+
+        function viewReport() {
+            if (window.neu && window.neu.tab) {
+                window.neu.tab.navigate('neu-adblock://report?site=' + encodeURIComponent(site));
+            }
+        }
+
+        // Initialize
+        loadStats();
+    </script>
+</body>
+</html>

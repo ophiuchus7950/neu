@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - neu Browser</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-tertiary: #0f3460;
+            --accent: #1a73e8;
+            --accent-hover: #155ab6;
+            --text-primary: #e8e8e8;
+            --text-secondary: #a0a0a0;
+            --text-muted: #6a6a6a;
+            --border: #2a2a4a;
+            --shadow: rgba(0, 0, 0, 0.3);
+            --success: #22a022;
+            --warning: #c89600;
+            --error: #dc3232;
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg-primary: #f5f5f5;
+                --bg-secondary: #ffffff;
+                --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8;
+                --accent-hover: #155ab6;
+                --text-primary: #1a1a1a;
+                --text-secondary: #555555;
+                --text-muted: #888888;
+                --border: #dddddd;
+                --shadow: rgba(0, 0, 0, 0.1);
+            }
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        .settings-container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 240px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sidebar-item {
+            padding: 12px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sidebar-item:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .sidebar-item.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        .sidebar-item svg {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 32px 48px;
+            overflow-y: auto;
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-header {
+            margin-bottom: 32px;
+        }
+
+        .section-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .section-description {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        .setting-group {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .setting-group-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .setting-row:last-child {
+            border-bottom: none;
+        }
+
+        .setting-info {
+            flex: 1;
+        }
+
+        .setting-label {
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .setting-description {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .setting-control {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* Toggle switch */
+        .toggle {
+            position: relative;
+            width: 52px;
+            height: 28px;
+        }
+
+        .toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--border);
+            transition: .3s;
+            border-radius: 28px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .toggle input:checked + .toggle-slider {
+            background-color: var(--accent);
+        }
+
+        .toggle input:checked + .toggle-slider:before {
+            transform: translateX(24px);
+        }
+
+        .toggle input:focus + .toggle-slider {
+            box-shadow: 0 0 0 3px var(--accent-alpha, rgba(26, 115, 232, 0.3));
+        }
+
+        /* Select dropdown */
+        .select-wrapper {
+            position: relative;
+        }
+
+        .select-wrapper select {
+            appearance: none;
+            padding: 10px 40px 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            cursor: pointer;
+            min-width: 200px;
+        }
+
+        .select-wrapper select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-alpha, rgba(26, 115, 232, 0.2));
+        }
+
+        .select-wrapper::after {
+            content: '▼';
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            color: var(--text-muted);
+            font-size: 0.7rem;
+        }
+
+        /* Color picker */
+        .color-picker {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .color-preview {
+            width: 40px;
+            height: 28px;
+            border-radius: 6px;
+            border: 2px solid var(--border);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .color-preview:hover {
+            transform: scale(1.05);
+        }
+
+        /* Input */
+        .input-field {
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            min-width: 250px;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-alpha, rgba(26, 115, 232, 0.2));
+        }
+
+        /* Button */
+        .btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-hover);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border);
+        }
+
+        .btn-danger {
+            background: var(--error);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #b02828;
+        }
+
+        /* Adblock lists */
+        .filter-list {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .filter-list:last-child {
+            border-bottom: none;
+        }
+
+        .filter-list-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .filter-list-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status-enabled {
+            background: rgba(34, 160, 34, 0.2);
+            color: var(--success);
+        }
+
+        .status-disabled {
+            background: rgba(220, 50, 50, 0.2);
+            color: var(--error);
+        }
+
+        .filter-list-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .icon-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--bg-primary);
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border-color: var(--accent);
+        }
+
+        .icon-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Stats grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-top: 24px;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* About section */
+        .about-card {
+            text-align: center;
+            padding: 48px 24px;
+        }
+
+        .about-logo {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto 24px;
+            background: linear-gradient(135deg, var(--accent), #0d47a1);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .about-title {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .about-version {
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+        }
+
+        .about-description {
+            color: var(--text-secondary);
+            max-width: 400px;
+            margin: 0 auto 32px;
+            line-height: 1.6;
+        }
+
+        .about-links {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+        }
+
+        .about-links a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .about-links a:hover {
+            text-decoration: underline;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .settings-container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                flex-direction: row;
+                flex-wrap: wrap;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .main-content {
+                padding: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="settings-container">
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-item active" data-section="general">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                General
+            </div>
+            <div class="sidebar-item" data-section="appearance">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                </svg>
+                Appearance
+            </div>
+            <div class="sidebar-item" data-section="privacy">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+                Privacy & Security
+            </div>
+            <div class="sidebar-item" data-section="adblock">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+                Adblock
+            </div>
+            <div class="sidebar-item" data-section="search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/>
+                    <path d="M21 21l-4.35-4.35"/>
+                </svg>
+                Search
+            </div>
+            <div class="sidebar-item" data-section="about">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 16v-4"/>
+                    <path d="M12 8h.01"/>
+                </svg>
+                About
+            </div>
+        </nav>
+
+        <main class="main-content">
+            <!-- General Section -->
+            <section class="section active" id="general">
+                <div class="section-header">
+                    <h1 class="section-title">General</h1>
+                    <p class="section-description">Configure basic browser behavior and startup options.</p>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Startup</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">On startup</div>
+                            <div class="setting-description">Choose what happens when you open the browser</div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="select-wrapper">
+                                <select id="startupBehavior">
+                                    <option value="newtab">Open new tab page</option>
+                                    <option value="homepage">Open homepage</option>
+                                    <option value="restore">Restore previous session</option>
+                                    <option value="custom">Open specific pages</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Homepage</div>
+                            <div class="setting-description">URL to open when clicking the home button</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="url" class="input-field" id="homepageUrl" value="https://search.brave.com" placeholder="https://example.com">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Tabs</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Open new tabs at the end</div>
+                            <div class="setting-description">New tabs appear after existing tabs</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="newTabsAtEnd" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Open links in background</div>
+                            <div class="setting-description">Middle-click or Ctrl+Click opens tabs in background</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="openLinksInBackground" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Close window with last tab</div>
+                            <div class="setting-description">Closing the last tab closes the window</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="closeWindowWithLastTab" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Downloads</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Download location</div>
+                            <div class="setting-description">Where to save downloaded files</div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="color-picker">
+                                <input type="text" class="input-field" id="downloadPath" placeholder="Default: ~/Downloads" readonly>
+                                <button class="btn btn-secondary">Browse...</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Ask where to save each file</div>
+                            <div class="setting-description">Show save dialog for every download</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="askEachDownload">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Appearance Section -->
+            <section class="section" id="appearance">
+                <div class="section-header">
+                    <h1 class="section-title">Appearance</h1>
+                    <p class="section-description">Customize how the browser looks and feels.</p>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Theme</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Theme mode</div>
+                            <div class="setting-description">Choose light, dark, or follow system</div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="select-wrapper">
+                                <select id="themeMode">
+                                    <option value="system">System default</option>
+                                    <option value="dark">Dark</option>
+                                    <option value="light">Light</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Accent color</div>
+                            <div class="setting-description">Primary color used throughout the browser</div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="color-picker">
+                                <div class="color-preview" id="accentPreview" style="background: #1a73e8;"></div>
+                                <input type="color" id="accentColor" value="#1a73e8" style="display: none;">
+                                <button class="btn btn-secondary" onclick="document.getElementById('accentColor').click()">Choose color</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Fonts & Sizing</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Font size</div>
+                            <div class="setting-description">Base font size for browser UI</div>
+                        </div>
+                        <div class="setting-control">
+                            <input type="range" min="10" max="20" value="14" id="fontSize" style="width: 200px;">
+                            <span id="fontSizeValue">14px</span>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Font family</div>
+                            <div class="setting-description">Font used for browser interface</div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="select-wrapper">
+                                <select id="fontFamily">
+                                    <option value="system">System default</option>
+                                    <option value="-apple-system">San Francisco</option>
+                                    <option value="Segoe UI">Segoe UI</option>
+                                    <option value="Roboto">Roboto</option>
+                                    <option value="Inter">Inter</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Toolbar</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Show bookmarks bar</div>
+                            <div class="setting-description">Display bookmarks below the address bar</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="showBookmarksBar" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Compact mode</div>
+                            <div class="setting-description">Reduce padding and spacing for more screen space</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="compactMode">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Privacy Section -->
+            <section class="section" id="privacy">
+                <div class="section-header">
+                    <h1 class="section-title">Privacy & Security</h1>
+                    <p class="section-description">Control how the browser handles your data and protects your privacy.</p>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Tracking Protection</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Send Do Not Track</div>
+                            <div class="setting-description">Request websites not to track your browsing</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="doNotTrack" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Global Privacy Control</div>
+                            <div class="setting-description">Signal privacy preferences to websites</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="globalPrivacyControl" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Cookies</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Block third-party cookies</div>
+                            <div class="setting-description">Prevent cross-site tracking cookies</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="blockThirdPartyCookies" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Block all cookies</div>
+                            <div class="setting-description">May break some websites</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="blockAllCookies">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Clear cookies on exit</div>
+                            <div class="setting-description">Automatically delete cookies when closing browser</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="clearCookiesOnExit">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Security</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">HTTPS upgrade</div>
+                            <div class="setting-description">Automatically upgrade connections to HTTPS</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="httpsUpgrade" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Certificate verification</div>
+                            <div class="setting-description">Verify SSL certificates for secure connections</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="verifyCertificates" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Adblock Section -->
+            <section class="section" id="adblock">
+                <div class="section-header">
+                    <h1 class="section-title">Adblock</h1>
+                    <p class="section-description">Configure ad and tracker blocking. Powered by the Brave adblock engine.</p>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="statBlocked">0</div>
+                        <div class="stat-label">Requests Blocked</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statAllowed">0</div>
+                        <div class="stat-label">Requests Allowed</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statCosmetic">0</div>
+                        <div class="stat-label">Cosmetic Filters</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statScriptlets">0</div>
+                        <div class="stat-label">Scriptlets Injected</div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Blocking Options</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Enable adblocking</div>
+                            <div class="setting-description">Block ads, trackers, and malware</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="adblockEnabled" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Cosmetic filtering</div>
+                            <div class="setting-description">Hide ad elements on pages</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="cosmeticFiltering" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Block third-party scripts</div>
+                            <div class="setting-description">Prevent third-party JavaScript execution</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="blockThirdPartyScripts">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Block fingerprinting</div>
+                            <div class="setting-description">Prevent browser fingerprinting attempts</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="blockFingerprinting" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Filter Lists</h2>
+                    <div id="filterListsContainer">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                    <div style="margin-top: 16px;">
+                        <button class="btn btn-secondary" onclick="addCustomFilterList()">Add Custom Filter List</button>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Allowlist</h2>
+                    <p class="setting-description" style="margin-bottom: 16px;">Sites where adblocking is disabled</p>
+                    <div id="allowlistContainer">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                    <div style="margin-top: 16px;">
+                        <div style="display: flex; gap: 8px;">
+                            <input type="text" class="input-field" id="allowlistInput" placeholder="example.com">
+                            <button class="btn btn-primary" onclick="addToAllowlist()">Add</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Search Section -->
+            <section class="section" id="search">
+                <div class="section-header">
+                    <h1 class="section-title">Search</h1>
+                    <p class="section-description">Configure search engines and search behavior.</p>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Default Search Engine</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Search engine</div>
+                            <div class="setting-description">Default engine for address bar searches</div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="select-wrapper">
+                                <select id="defaultSearchEngine">
+                                    <option value="brave">Brave Search</option>
+                                    <option value="duckduckgo">DuckDuckGo</option>
+                                    <option value="google">Google</option>
+                                    <option value="bing">Bing</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Search Engines</h2>
+                    <p class="setting-description" style="margin-bottom: 16px;">Manage available search engines. Use %s as the query placeholder.</p>
+                    <div id="searchEnginesContainer">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                    <div style="margin-top: 16px;">
+                        <button class="btn btn-secondary" onclick="addSearchEngine()">Add Search Engine</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- About Section -->
+            <section class="section" id="about">
+                <div class="about-card">
+                    <div class="about-logo">
+                        <svg width="60" height="60" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="32" height="32" rx="8" fill="white"/>
+                            <path d="M16 8L24 16L16 24L8 16Z" fill="#1a73e8"/>
+                        </svg>
+                    </div>
+                    <h1 class="about-title">neu Browser</h1>
+                    <p class="about-version">Version 0.1.0</p>
+                    <p class="about-description">A minimal, high-performance web browser with integrated adblocking. Built with Rust, tao, wry, and the Brave adblock engine.</p>
+                    <div class="about-links">
+                        <a href="https://github.com/your-org/neu-browser" target="_blank">GitHub Repository</a>
+                        <a href="neu://licenses">Licenses</a>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">System Information</h2>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Browser Engine</div>
+                        </div>
+                        <div class="setting-control">
+                            <span style="color: var(--text-secondary);" id="engineInfo">wry/tao (WebView2/WebKitGTK/WebKit)</span>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Adblock Engine</div>
+                        </div>
+                        <div class="setting-control">
+                            <span style="color: var(--text-secondary);">Brave adblock-rust v0.13+</span>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Rust Version</div>
+                        </div>
+                        <div class="setting-control">
+                            <span style="color: var(--text-secondary);" id="rustVersion">1.85+</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <h2 class="setting-group-title">Actions</h2>
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                        <button class="btn btn-primary" onclick="checkForUpdates()">Check for Updates</button>
+                        <button class="btn btn-secondary" onclick="viewLogs()">View Logs</button>
+                        <button class="btn btn-danger" onclick="resetSettings()">Reset Settings</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // Section switching
+        const sidebarItems = document.querySelectorAll('.sidebar-item');
+        const sections = document.querySelectorAll('.section');
+
+        sidebarItems.forEach(item => {
+            item.addEventListener('click', () => {
+                sidebarItems.forEach(i => i.classList.remove('active'));
+                item.classList.add('active');
+
+                sections.forEach(s => s.classList.remove('active'));
+                const sectionId = item.dataset.section;
+                document.getElementById(sectionId).classList.add('active');
+            });
+        });
+
+        // Font size slider
+        const fontSizeSlider = document.getElementById('fontSize');
+        const fontSizeValue = document.getElementById('fontSizeValue');
+        if (fontSizeSlider && fontSizeValue) {
+            fontSizeSlider.addEventListener('input', () => {
+                fontSizeValue.textContent = fontSizeSlider.value + 'px';
+            });
+        }
+
+        // Accent color picker
+        const accentColor = document.getElementById('accentColor');
+        const accentPreview = document.getElementById('accentPreview');
+        if (accentColor && accentPreview) {
+            accentColor.addEventListener('input', () => {
+                accentPreview.style.background = accentColor.value;
+            });
+        }
+
+        // Load settings from IPC
+        async function loadSettings() {
+            try {
+                if (window.neu && window.neu.config) {
+                    const config = await window.neu.config.get('browser');
+                    if (config) {
+                        // Apply config values
+                        console.log('Loaded config:', config);
+                    }
+
+                    const adblockConfig = await window.neu.config.get('adblock');
+                    if (adblockConfig) {
+                        applyAdblockConfig(adblockConfig);
+                    }
+                }
+
+                // Load adblock stats
+                if (window.neu && window.neu.adblock) {
+                    const stats = await window.neu.adblock.getStats();
+                    updateAdblockStats(stats);
+                }
+
+                // Load filter lists
+                loadFilterLists();
+
+                // Load allowlist
+                loadAllowlist();
+
+            } catch (e) {
+                console.warn('Failed to load settings:', e);
+            }
+        }
+
+        function applyAdblockConfig(config) {
+            const enabled = document.getElementById('adblockEnabled');
+            const cosmetic = document.getElementById('cosmeticFiltering');
+            const thirdParty = document.getElementById('blockThirdPartyScripts');
+            const fingerprinting = document.getElementById('blockFingerprinting');
+
+            if (enabled) enabled.checked = config.enabled !== false;
+            if (cosmetic) cosmetic.checked = config.cosmetic_filtering !== false;
+            if (thirdParty) thirdParty.checked = config.block_third_party_scripts === true;
+            if (fingerprinting) fingerprinting.checked = config.block_fingerprinting !== false;
+        }
+
+        function updateAdblockStats(stats) {
+            const elements = {
+                blocked: document.getElementById('statBlocked'),
+                allowed: document.getElementById('statAllowed'),
+                cosmetic: document.getElementById('statCosmetic'),
+                scriptlets: document.getElementById('statScriptlets')
+            };
+
+            if (elements.blocked) elements.blocked.textContent = stats.requestsBlocked.toLocaleString();
+            if (elements.allowed) elements.allowed.textContent = stats.requestsAllowed.toLocaleString();
+            if (elements.cosmetic) elements.cosmetic.textContent = stats.cosmeticFilters.toLocaleString();
+            if (elements.scriptlets) elements.scriptlets.textContent = stats.scriptlets.toLocaleString();
+        }
+
+        async function loadFilterLists() {
+            try {
+                if (window.neu && window.neu.adblock) {
+                    const result = await window.neu.adblock.getFiltersForUrl('https://example.com');
+                    renderFilterLists(result.cosmeticFilters || []);
+                }
+            } catch (e) {
+                // Fallback to defaults
+                renderFilterLists([
+                    { name: 'Brave Filters', enabled: true, rules: 15000 },
+                    { name: 'EasyList', enabled: true, rules: 75000 },
+                    { name: 'EasyPrivacy', enabled: true, rules: 15000 },
+                    { name: 'uBlock Filters', enabled: true, rules: 50000 },
+                ]);
+            }
+        }
+
+        function renderFilterLists(filters) {
+            const container = document.getElementById('filterListsContainer');
+            if (!container) return;
+
+            // Default lists for display
+            const lists = [
+                { name: 'Brave Filters', url: 'brave-filter-list.txt', enabled: true, rules: 15000, autoUpdate: true },
+                { name: 'EasyList', url: 'easylist.txt', enabled: true, rules: 75000, autoUpdate: true },
+                { name: 'EasyPrivacy', url: 'easyprivacy.txt', enabled: true, rules: 15000, autoUpdate: true },
+                { name: 'uBlock Filters', url: 'filters.txt', enabled: true, rules: 50000, autoUpdate: true },
+                { name: 'uBlock Badware', url: 'badware.txt', enabled: true, rules: 5000, autoUpdate: true },
+                { name: 'uBlock Annoyances', url: 'annoyances.txt', enabled: true, rules: 8000, autoUpdate: true },
+            ];
+
+            container.innerHTML = lists.map(list => `
+                <div class="filter-list">
+                    <div class="filter-list-info">
+                        <span>${list.name}</span>
+                        <span style="color: var(--text-muted); font-size: 0.85rem;">${list.rules.toLocaleString()} rules</span>
+                    </div>
+                    <div class="filter-list-status">
+                        <span class="status-badge ${list.enabled ? 'status-enabled' : 'status-disabled'}">
+                            ${list.enabled ? 'Enabled' : 'Disabled'}
+                        </span>
+                        <div class="filter-list-actions">
+                            <button class="icon-btn" title="Edit" onclick="editFilterList('${list.name}')">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                </svg>
+                            </button>
+                            <button class="icon-btn" title="Toggle" onclick="toggleFilterList('${list.name}')">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function loadAllowlist() {
+            try {
+                if (window.neu && window.neu.adblock) {
+                    const result = await window.neu.adblock.getAllowlist();
+                    renderAllowlist(result.allowlist || []);
+                }
+            } catch (e) {
+                renderAllowlist([]);
+            }
+        }
+
+        function renderAllowlist(allowlist) {
+            const container = document.getElementById('allowlistContainer');
+            if (!container) return;
+
+            if (allowlist.length === 0) {
+                container.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No sites in allowlist</p>';
+                return;
+            }
+
+            container.innerHTML = allowlist.map(domain => `
+                <div class="filter-list" style="padding: 8px 0;">
+                    <span>${domain}</span>
+                    <button class="icon-btn" title="Remove" onclick="removeFromAllowlist('${domain}')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addToAllowlist() {
+            const input = document.getElementById('allowlistInput');
+            const domain = input.value.trim();
+            if (!domain) return;
+
+            if (window.neu && window.neu.adblock) {
+                window.neu.adblock.addAllowlist(domain).then(() => {
+                    input.value = '';
+                    loadAllowlist();
+                });
+            }
+        }
+
+        function removeFromAllowlist(domain) {
+            if (window.neu && window.neu.adblock) {
+                window.neu.adblock.removeAllowlist(domain).then(() => {
+                    loadAllowlist();
+                });
+            }
+        }
+
+        function addCustomFilterList() {
+            const url = prompt('Enter filter list URL:');
+            if (!url) return;
+
+            const name = prompt('Enter name for this list:') || new URL(url).hostname;
+            if (!name) return;
+
+            // Would send to host via IPC
+            console.log('Add custom filter list:', { name, url });
+        }
+
+        function toggleFilterList(name) {
+            console.log('Toggle filter list:', name);
+        }
+
+        function editFilterList(name) {
+            console.log('Edit filter list:', name);
+        }
+
+        function addSearchEngine() {
+            console.log('Add search engine');
+        }
+
+        function checkForUpdates() {
+            alert('Update check not implemented in this demo');
+        }
+
+        function viewLogs() {
+            alert('Log viewer not implemented in this demo');
+        }
+
+        function resetSettings() {
+            if (confirm('Reset all settings to defaults?')) {
+                console.log('Reset settings');
+            }
+        }
+
+        // Initialize
+        loadSettings();
+
+        // Refresh adblock stats periodically
+        setInterval(() => {
+            if (window.neu && window.neu.adblock) {
+                window.neu.adblock.getStats().then(updateAdblockStats);
+            }
+        }, 10000);
+    </script>
+</body>
+</html>

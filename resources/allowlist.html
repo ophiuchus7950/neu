@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Allowlist - neu Browser</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #1a1a2e; --bg-secondary: #16213e; --bg-tertiary: #0f3460;
+            --accent: #1a73e8; --text-primary: #e8e8e8; --text-secondary: #a0a0a0;
+            --text-muted: #6a6a6a; --border: #2a2a4a;
+        }
+        @media (prefers-color-scheme: light) {
+            :root { --bg-primary: #f5f5f5; --bg-secondary: #ffffff; --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8; --text-primary: #1a1a1a; --text-secondary: #555;
+                --text-muted: #888; --border: #ddd; }
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        h1 { font-size: 1.75rem; font-weight: 700; }
+        .toolbar { display: flex; gap: 8px; margin-bottom: 24px; }
+        .btn { padding: 10px 20px; border-radius: 8px; font-size: 0.9rem; font-weight: 500; cursor: pointer;
+            border: none; transition: all 0.2s; }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-primary:hover { background: #155ab6; }
+        .btn-secondary { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: var(--border); }
+        .allowlist { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .allowlist-item { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px;
+            border-bottom: 1px solid var(--border); transition: background 0.2s; }
+        .allowlist-item:last-child { border-bottom: none; }
+        .allowlist-item:hover { background: var(--bg-tertiary); }
+        .allowlist-info { display: flex; align-items: center; gap: 12px; }
+        .allowlist-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--bg-tertiary);
+            display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+        .allowlist-domain { font-weight: 500; font-family: monospace; font-size: 0.95rem; }
+        .allowlist-actions { display: flex; gap: 8px; }
+        .icon-btn { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--bg-primary); color: var(--text-secondary); cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .icon-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); border-color: var(--accent); }
+        .icon-btn svg { width: 16px; height: 16px; }
+        .add-form { display: flex; gap: 12px; padding: 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border); }
+        .add-form input { flex: 1; padding: 10px 14px; border: 1px solid var(--border);
+            border-radius: 8px; background: var(--bg-primary); color: var(--text-primary); font-size: 0.95rem; }
+        .add-form input:focus { outline: none; border-color: var(--accent); }
+        .empty-state { text-align: center; padding: 64px 20px; color: var(--text-muted); }
+        .empty-state svg { width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Allowlist</h1>
+            <p style="font-size: 0.9rem; color: var(--text-secondary); max-width: 400px;">
+                Sites where adblocking is disabled. Ads and trackers will be allowed on these domains.
+            </p>
+        </div>
+
+        <div class="allowlist" id="allowlist">
+            <!-- Populated by JavaScript -->
+        </div>
+
+        <div class="add-form">
+            <input type="text" id="domainInput" placeholder="example.com" autocomplete="off">
+            <button class="btn btn-primary" onclick="addDomain()">Add</button>
+        </div>
+    </div>
+
+    <script>
+        const allowlist = document.getElementById('allowlist');
+        const domainInput = document.getElementById('domainInput');
+
+        // Mock allowlist data
+        let domains = [
+            { domain: 'github.com', added: '2026-01-10' },
+            { domain: 'stackoverflow.com', added: '2026-01-12' },
+            { domain: 'localhost', added: '2026-01-01' },
+        ];
+
+        function renderAllowlist() {
+            if (domains.length === 0) {
+                allowlist.innerHTML = `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5;">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M12 6v6l4 2"/>
+                        </svg>
+                        <p>No sites in allowlist</p>
+                        <p style="font-size: 0.9rem; margin-top: 8px;">Add a domain to disable adblocking for that site</p>
+                    </div>
+                `;
+                return;
+            }
+
+            allowlist.innerHTML = domains.map(d => `
+                <div class="allowlist-item">
+                    <div class="allowlist-info">
+                        <div class="allowlist-icon">🌐</div>
+                        <span class="allowlist-domain">${escapeHtml(d.domain)}</span>
+                    </div>
+                    <div class="allowlist-actions">
+                        <button class="icon-btn" title="Remove" onclick="removeDomain('${d.domain}')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="18" y1="6" x2="6" y2="18"/>
+                                <line x1="6" y1="6" x2="18" y2="18"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function addDomain() {
+            const domain = domainInput.value.trim().toLowerCase();
+            if (!domain) return;
+
+            // Validate domain format
+            const domainRegex = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+            if (!domainRegex.test(domain) && domain !== 'localhost') {
+                alert('Please enter a valid domain (e.g., example.com)');
+                return;
+            }
+
+            if (domains.some(d => d.domain === domain)) {
+                alert('Domain already in allowlist');
+                return;
+            }
+
+            domains.push({ domain, added: new Date().toISOString().split('T')[0] });
+            domainInput.value = '';
+            renderAllowlist();
+
+            // Send to adblock engine
+            if (window.neu && window.neu.adblock) {
+                window.neu.adblock.addAllowlist(domain);
+            }
+        }
+
+        function removeDomain(domain) {
+            if (confirm(`Remove ${domain} from allowlist?`)) {
+                domains = domains.filter(d => d.domain !== domain);
+                renderAllowlist();
+
+                if (window.neu && window.neu.adblock) {
+                    window.neu.adblock.removeAllowlist(domain);
+                }
+            }
+        }
+
+        // Allow Enter key to submit
+        domainInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addDomain();
+        });
+
+        // Initial render
+        renderAllowlist();
+    </script>
+</body>
+</html>

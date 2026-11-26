@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>neu chrome</title>
+<link rel="stylesheet" href="chrome.css">
+</head>
+<body>
+<svg style="display:none" aria-hidden="true"><symbol id="bk" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"></path></symbol><symbol id="fw" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"></path></symbol><symbol id="rl" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 3v3h-3"></path></symbol><symbol id="sh" viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2.5 5-5 6-2.5-1-5-3-5-6V4z"></path></symbol><symbol id="pl" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"></path></symbol><symbol id="mn" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"></path></symbol><symbol id="bz" viewBox="0 0 16 16"><path d="M9 2 4 9h4l-1 5 5-7H8z"></path></symbol><symbol id="xx" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"></path></symbol></svg>
+
+<div class="tb" id="tabs" role="tablist"></div>
+
+<div class="bar">
+  <button class="b" id="back" aria-label="Back"><svg><use href="#bk"></use></svg></button>
+  <button class="b" id="forward" aria-label="Forward"><svg><use href="#fw"></use></svg></button>
+  <button class="b" id="reload" aria-label="Reload"><svg><use href="#rl"></use></svg></button>
+  <input class="ad" id="address" type="text" spellcheck="false" autocomplete="off"
+         placeholder="Search or enter address">
+  <button class="b" id="shields" aria-label="Shields"><svg><use href="#sh"></use></svg></button>
+  <button class="chip" id="chip" aria-label="Resources"><svg><use href="#bz"></use></svg><span id="chipLabel">auto · 1 tab</span></button>
+  <button class="b" id="newtab" aria-label="New tab"><svg><use href="#pl"></use></svg></button>
+  <button class="b" id="menubtn" aria-label="Menu" aria-expanded="false"><svg><use href="#mn"></use></svg></button>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<div class="mn" id="menu" hidden role="menu">
+  <button role="menuitem" data-cmd="bookmark">Bookmark this page</button>
+  <button role="menuitem" data-cmd="open:resources">Resources</button>
+  <button role="menuitem" data-cmd="open:history">History</button>
+  <button role="menuitem" data-cmd="open:bookmarks">Bookmarks</button>
+  <button role="menuitem" data-cmd="open:downloads">Downloads</button>
+  <button role="menuitem" data-cmd="open:blocked">Blocked requests</button>
+  <button role="menuitem" data-cmd="open:report">Adblock report</button>
+  <button role="menuitem" data-cmd="open:stats">Statistics</button>
+  <hr>
+  <button role="menuitem" data-cmd="open:settings">Settings</button>
+  <button role="menuitem" data-cmd="open:about">About neu</button>
+  <hr>
+  <button role="menuitem" data-cmd="clearHistory">Clear history</button>
+</div>
+
+<script src="chrome.js"></script>
+</body>
+</html>

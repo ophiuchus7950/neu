@@ -1,0 +1,29 @@
+# Build output
+/target/
+
+# Logs and scratch files
+*.log
+*.tmp
+/tmp/
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Local environment
+.env
+.env.local
+.env.*.local
+
+# Coverage / profiling
+coverage/
+*.profraw
+*.profdata
+
+# Packaging output
+/dist/

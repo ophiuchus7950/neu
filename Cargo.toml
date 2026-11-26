@@ -1,0 +1,137 @@
+[package]
+name = "neu-browser"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MPL-2.0"
+description = "Minimal, high-performance web browser with integrated adblocking"
+authors = ["neu-browser contributors"]
+categories = ["gui", "web-programming", "network-programming"]
+keywords = ["browser", "webview", "adblock", "minimal"]
+
+[workspace]
+resolver = "2"
+
+[dependencies]
+# Window & WebView
+tao = "0.31"
+wry = "0.40"
+
+# Adblock Engine (protected dependency - MPL-2.0).
+# NOTE: `single-thread` is intentionally NOT enabled so that `Engine` stays
+# `Sync` and can be shared behind an `Arc`.
+adblock = { version = "0.13", default-features = false, features = [
+    "embedded-domain-resolver",
+    "full-regex-handling",
+] }
+
+# Serialization & configuration
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+
+# Error handling & logging
+thiserror = "1"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+# Utilities
+parking_lot = "0.12"
+chrono = { version = "0.4", features = ["serde", "clock"] }
+directories = "5"
+url = "2.5"
+ureq = { version = "2", features = ["tls", "gzip"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.30"
+windows = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bench]]
+name = "browser_benchmarks"
+harness = false
+
+# === Build Configuration ===
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+
+[profile.release-with-debug]
+inherits = "release"
+debug = true
+strip = false
+
+# === Features ===
+[features]
+default = []
+devtools = ["wry/devtools"]
+
+[lints.rust]
+unused = "warn"
+dead_code = "warn"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+wildcard_imports = "warn"
+needless_borrow = "warn"
+redundant_closure = "warn"
+map_unwrap_or = "warn"
+needless_bool = "warn"
+collapsible_if = "warn"
+single_match_else = "warn"
+let_and_return = "warn"
+
+# === Metadata ===
+[package.metadata.cargo-deny]
+licenses = { allow = [
+    "MIT",
+    "Apache-2.0",
+    "MPL-2.0",
+    "BSD-3-Clause",
+    "BSD-2-Clause",
+    "ISC",
+    "Unicode-DFS-2016",
+    "Zlib",
+    "CC0-1.0",
+    "MIT OR Apache-2.0",
+] }
+
+[package.metadata.bundle]
+identifier = "com.neu.browser"
+resources = ["resources/"]
+targets = ["msi", "dmg", "appimage", "deb", "rpm"]
+
+[package.metadata.appimage]
+maintainer = "neu-browser <maintainers@neu-browser.org>"
+license = "MPL-2.0"
+license-file = "LICENSE"
+
+[package.metadata.flatpak]
+runtime = "org.freedesktop.Platform"
+runtime-version = "23.08"
+sdk = "org.freedesktop.Sdk"
+command = "neu-browser"
+finish-args = [
+    "--socket=wayland",
+    "--socket=x11",
+    "--share=network",
+    "--share=ipc",
+    "--device=dri",
+    "--filesystem=host",
+    "--talk-name=org.freedesktop.portal.Desktop",
+]

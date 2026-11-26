@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Downloads - neu Browser</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #1a1a2e; --bg-secondary: #16213e; --bg-tertiary: #0f3460;
+            --accent: #1a73e8; --text-primary: #e8e8e8; --text-secondary: #a0a0a0;
+            --text-muted: #6a6a6a; --border: #2a2a4a;
+            --success: #22a022; --warning: #c89600; --error: #dc3232;
+        }
+        @media (prefers-color-scheme: light) {
+            :root { --bg-primary: #f5f5f5; --bg-secondary: #ffffff; --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8; --text-primary: #1a1a1a; --text-secondary: #555;
+                --text-muted: #888; --border: #ddd; }
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; }
+        .container { max-width: 900px; margin: 0 auto; padding: 24px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        h1 { font-size: 1.75rem; font-weight: 700; }
+        .toolbar { display: flex; gap: 8px; margin-bottom: 24px; }
+        .btn { padding: 10px 20px; border-radius: 8px; font-size: 0.9rem; font-weight: 500; cursor: pointer;
+            border: none; transition: all 0.2s; }
+        .btn-secondary { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: var(--border); }
+        .btn-danger { background: var(--error); color: white; }
+        .downloads-list { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .download-item { display: flex; align-items: center; gap: 16px; padding: 16px 20px;
+            border-bottom: 1px solid var(--border); transition: background 0.2s; }
+        .download-item:last-child { border-bottom: none; }
+        .download-item:hover { background: var(--bg-tertiary); }
+        .download-icon { width: 48px; height: 48px; border-radius: 8px; flex-shrink: 0;
+            background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; }
+        .download-info { flex: 1; min-width: 0; }
+        .download-filename { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+        .download-url { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 8px; }
+        .download-progress { height: 4px; background: var(--bg-tertiary); border-radius: 2px; overflow: hidden; }
+        .download-progress-bar { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+        .download-status { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-secondary); white-space: nowrap; }
+        .status-badge { padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; }
+        .status-complete { background: rgba(34, 160, 34, 0.2); color: var(--success); }
+        .status-in-progress { background: rgba(26, 115, 232, 0.2); color: var(--accent); }
+        .status-cancelled { background: rgba(128, 128, 128, 0.2); color: var(--text-muted); }
+        .status-failed { background: rgba(220, 50, 50, 0.2); color: var(--error); }
+        .download-actions { opacity: 0; transition: opacity 0.2s; display: flex; gap: 4px; }
+        .download-item:hover .download-actions { opacity: 1; }
+        .icon-btn { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--bg-primary); color: var(--text-secondary); cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .icon-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); border-color: var(--accent); }
+        .icon-btn svg { width: 16px; height: 16px; }
+        .empty-state { text-align: center; padding: 64px 24px; color: var(--text-muted); }
+        .empty-state svg { width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5; }
+        .toolbar { display: flex; gap: 8px; margin-bottom: 24px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+            <h1>Downloads</h1>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-secondary" onclick="clearDownloads()">Clear All</button>
+                <button class="btn btn-danger" onclick="cancelAll()">Cancel All</button>
+            </div>
+        </div>
+
+        <div class="downloads-list" id="downloadsList">
+            <div class="empty-state">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5;">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <p>No downloads</p>
+                <p style="font-size: 0.9rem; margin-top: 8px;">Your downloaded files will appear here</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const downloadsList = document.getElementById('downloadsList');
+
+        // Mock downloads data
+        const mockDownloads = [
+            { id: 1, filename: 'rust-1.85.0-x86_64-unknown-linux-gnu.tar.gz', url: 'https://static.rust-lang.org/dist/rust-1.85.0-x86_64-unknown-linux-gnu.tar.gz', progress: 1, status: 'complete', received: 245000000, total: 245000000, icon: '📦' },
+            { id: 2, filename: 'neu-browser-0.1.0.dmg', url: 'https://github.com/neu/browser/releases/download/v0.1.0/neu-browser-0.1.0.dmg', progress: 0.67, status: 'in-progress', received: 89000000, total: 132000000, icon: '💾' },
+            { id: 3, filename: 'screenshot.png', url: 'https://example.com/screenshot.png', progress: 1, status: 'complete', received: 2400000, total: 2400000, icon: '🖼️' },
+            { id: 4, filename: 'large-file.zip', url: 'https://example.com/large-file.zip', progress: 0, status: 'cancelled', received: 0, total: 500000000, icon: '📁' },
+        ];
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function renderDownloads(items) {
+            if (items.length === 0) {
+                downloadsList.innerHTML = `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5;">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        <p>No downloads</p>
+                        <p style="font-size: 0.9rem; margin-top: 8px;">Your downloaded files will appear here</p>
+                    </div>
+                `;
+                return;
+            }
+
+            downloadsList.innerHTML = items.map(item => `
+                <div class="download-item">
+                    <div class="download-icon">${item.icon}</div>
+                    <div class="download-info">
+                        <div class="download-filename">${escapeHtml(item.filename)}</div>
+                        <div class="download-url">${escapeHtml(item.url)}</div>
+                        <div class="download-progress">
+                            <div class="download-progress-bar" style="width: ${item.progress * 100}%"></div>
+                        </div>
+                        <div class="download-status">
+                            <span class="status-badge status-${item.status}">${item.status.replace('-', ' ')}</span>
+                            <span>${formatBytes(item.received)} / ${formatBytes(item.total)}</span>
+                        </div>
+                    </div>
+                    <div class="download-actions">
+                        ${item.status === 'in-progress' ? `
+                            <button class="icon-btn" title="Pause" onclick="pauseDownload(${item.id})">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="6" y="4" width="4" height="16"/>
+                                    <rect x="14" y="4" width="4" height="16"/>
+                                </svg>
+                            </button>
+                            <button class="icon-btn" title="Cancel" onclick="cancelDownload(${item.id})">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <line x1="15" y1="9" x2="9" y2="15"/>
+                                    <line x1="9" y1="9" x2="15" y2="15"/>
+                                </svg>
+                            </button>
+                        ` : item.status === 'complete' ? `
+                            <button class="icon-btn" title="Open file" onclick="openFile(${item.id})">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                                    <circle cx="12" cy="12" r="4"/>
+                                    <path d="M12 14h.01 M12 16h.01 M12 10h.01 M12 8h.01"/>
+                                </svg>
+                            </button>
+                            <button class="icon-btn" title="Show in folder" onclick="showInFolder(${item.id})">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                                </svg>
+                            </button>
+                        ` : ''}
+                        <button class="icon-btn" title="Remove from list" onclick="removeDownload(${item.id})">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="18" y1="6" x2="6" y2="18"/>
+                                <line x1="6" y1="6" x2="18" y2="18"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function clearDownloads() {
+            if (confirm('Clear all downloads from list?')) {
+                console.log('Clear downloads');
+                renderDownloads([]);
+            }
+        }
+
+        function cancelAll() {
+            console.log('Cancel all downloads');
+        }
+
+        function pauseDownload(id) { console.log('Pause:', id); }
+        function cancelDownload(id) { console.log('Cancel:', id); }
+        function openFile(id) { console.log('Open:', id); }
+        function showInFolder(id) { console.log('Show in folder:', id); }
+        function removeDownload(id) { console.log('Remove:', id); }
+
+        // Initial render
+        renderDownloads(mockDownloads);
+    </script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" 
+           Name="neu Browser" 
+           Language="1033" 
+           Version="0.1.0" 
+           Manufacturer="neu Browser Contributors" 
+           UpgradeCode="PUT-GUID-HERE">
+    
+    <Package InstallerVersion="500" 
+             Compressed="yes" 
+             InstallScope="perMachine" 
+             Description="Minimal, high-performance web browser with integrated adblocking" 
+             Manufacturer="neu Browser Contributors" 
+             Comments="A minimal, high-performance web browser with integrated adblocking" />
+    
+    <MajorUpgrade DowngradeErrorMessage="A newer version of neu Browser is already installed." />
+    
+    <MediaTemplate EmbedCab="yes" />
+    
+    <Feature Id="MainApplication" Title="neu Browser" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+    </Feature>
+    
+    <!-- Application Registration -->
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREMOVE" Value="0" />
+    
+    <!-- Icons -->
+    <Icon Id="icon.ico" SourceFile="resources/icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="icon.ico" />
+    
+    <!-- UI -->
+    <UIRef Id="WixUI_Minimal" />
+    <UIRef Id="WixUI_ErrorProgressText" />
+    
+    <!-- License -->
+    <WixVariable Id="WixUILicenseRtf" Value="LICENSE.rtf" />
+    
+    <!-- Directories -->
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="INSTALLFOLDER" Name="neu Browser" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="neu Browser" />
+      </Directory>
+      <Directory Id="DesktopFolder" Name="Desktop" />
+    </Directory>
+    
+    <!-- Components -->
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <!-- Main executable -->
+      <Component Id="MainExecutable" Guid="PUT-GUID-HERE">
+        <File Id="neu-browser.exe" 
+              Source="target/release/neu-browser.exe" 
+              KeyPath="yes" 
+              Checksum="yes" />
+        
+        <!-- Shortcuts -->
+        <Shortcut Id="StartMenuShortcut" 
+                  Directory="ApplicationProgramsFolder" 
+                  Name="neu Browser" 
+                  WorkingDirectory="INSTALLFOLDER" 
+                  Advertise="yes" 
+                  Icon="icon.ico" 
+                  IconIndex="0" />
+                  
+        <Shortcut Id="DesktopShortcut" 
+                  Directory="DesktopFolder" 
+                  Name="neu Browser" 
+                  WorkingDirectory="INSTALLFOLDER" 
+                  Advertise="yes" 
+                  Icon="icon.ico" 
+                  IconIndex="0" />
+        
+        <!-- Remove shortcuts on uninstall -->
+        <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall" />
+        <RemoveFolder Id="DesktopFolder" On="uninstall" />
+        
+        <!-- Registry for uninstall -->
+        <RegistryValue Root="HKCU" 
+                       Key="Software\neu Browser" 
+                       Name="Installed" 
+                       Type="integer" 
+                       Value="1" 
+                       KeyPath="yes" />
+      </Component>
+      
+      <!-- Resources -->
+      <Component Id="Resources" Guid="PUT-GUID-HERE">
+        <File Id="newtab.html" Source="resources/newtab.html" />
+        <File Id="settings.html" Source="resources/settings.html" />
+        <File Id="history.html" Source="resources/history.html" />
+        <File Id="bookmarks.html" Source="resources/bookmarks.html" />
+        <File Id="downloads.html" Source="resources/downloads.html" />
+        <File Id="extensions.html" Source="resources/extensions.html" />
+        <File Id="about.html" Source="resources/about.html" />
+        <File Id="shields.html" Source="resources/shields.html" />
+        <File Id="blocked.html" Source="resources/blocked.html" />
+        <File Id="filters.html" Source="resources/filters.html" />
+        <File Id="allowlist.html" Source="resources/allowlist.html" />
+        <File Id="report.html" Source="resources/report.html" />
+        <File Id="stats.html" Source="resources/stats.html" />
+        <File Id="init.js" Source="resources/init.js" />
+        <File Id="newtab.js" Source="resources/newtab.js" />
+        <File Id="settings.js" Source="resources/settings.js" />
+        <File Id="shields.js" Source="resources/shields.js" />
+        <File Id="blocked.js" Source="resources/blocked.js" />
+        <File Id="filters.js" Source="resources/filters.js" />
+        <File Id="allowlist.js" Source="resources/allowlist.js" />
+        <File Id="report.js" Source="resources/report.js" />
+        <File Id="stats.js" Source="resources/stats.js" />
+        <File Id="newtab.css" Source="resources/newtab.css" />
+        <File Id="settings.css" Source="resources/settings.css" />
+        <File Id="shields.css" Source="resources/shields.css" />
+        <File Id="blocked.css" Source="resources/blocked.css" />
+        <File Id="filters.css" Source="resources/filters.css" />
+        <File Id="allowlist.css" Source="resources/allowlist.css" />
+        <File Id="report.css" Source="resources/report.css" />
+        <File Id="stats.css" Source="resources/stats.css" />
+        <File Id="about.css" Source="resources/about.css" />
+      </Component>
+      
+      <!-- WebView2 Bootstrapper -->
+      <Component Id="WebView2Bootstrapper" Guid="PUT-GUID-HERE">
+        <File Id="MicrosoftEdgeWebview2Setup.exe" 
+              Source="webview2/MicrosoftEdgeWebview2Setup.exe" 
+              KeyPath="yes" 
+              Checksum="yes" />
+        <Condition><![CDATA[NOT WebView2Installed]]></Condition>
+      </Component>
+    </ComponentGroup>
+    
+    <!-- WebView2 Detection -->
+    <Property Id="WebView2Installed">
+      <RegistrySearch Id="WebView2RegCheck" 
+                      Root="HKLM" 
+                      Key="SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" 
+                      Name="pv" 
+                      Type="raw" />
+    </Property>
+    
+    <!-- Install WebView2 if not present -->
+    <CustomAction Id="InstallWebView2" 
+                  FileKey="MicrosoftEdgeWebview2Setup.exe" 
+                  ExeCommand="/silent /install" 
+                  Execute="deferred" 
+                  Impersonate="no" 
+                  Return="check" />
+                  
+    <InstallExecuteSequence>
+      <Custom Action="InstallWebView2" After="InstallFiles">
+        <![CDATA[NOT WebView2Installed]]>
+      </Custom>
+    </InstallExecuteSequence>
+    
+  </Product>
+</Wix>

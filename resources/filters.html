@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Filter Lists - neu Browser</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #1a1a2e; --bg-secondary: #16213e; --bg-tertiary: #0f3460;
+            --accent: #1a73e8; --text-primary: #e8e8e8; --text-secondary: #a0a0a0;
+            --text-muted: #6a6a6a; --border: #2a2a4a;
+        }
+        @media (prefers-color-scheme: light) {
+            :root { --bg-primary: #f5f5f5; --bg-secondary: #ffffff; --bg-tertiary: #e8e8e8;
+                --accent: #1a73e8; --text-primary: #1a1a1a; --text-secondary: #555;
+                --text-muted: #888; --border: #ddd; }
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        h1 { font-size: 1.75rem; font-weight: 700; }
+        .toolbar { display: flex; gap: 8px; margin-bottom: 24px; }
+        .btn { padding: 10px 20px; border-radius: 8px; font-size: 0.9rem; font-weight: 500; cursor: pointer;
+            border: none; transition: all 0.2s; }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-primary:hover { background: #155ab6; }
+        .btn-secondary { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: var(--border); }
+        .filter-list { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .filter-item { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px;
+            border-bottom: 1px solid var(--border); transition: background 0.2s; }
+        .filter-item:last-child { border-bottom: none; }
+        .filter-item:hover { background: var(--bg-tertiary); }
+        .filter-info { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; }
+        .filter-icon { width: 40px; height: 40px; border-radius: 8px; background: var(--bg-tertiary);
+            display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
+        .filter-details { flex: 1; min-width: 0; }
+        .filter-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .filter-meta { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+        .filter-status { display: flex; align-items: center; gap: 12px; }
+        .status-badge { padding: 4px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; }
+        .status-enabled { background: rgba(34, 160, 34, 0.2); color: #22a022; }
+        .status-disabled { background: rgba(220, 50, 50, 0.2); color: #dc3232; }
+        .filter-actions { display: flex; gap: 8px; }
+        .icon-btn { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--bg-primary); color: var(--text-secondary); cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .icon-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); border-color: var(--accent); }
+        .icon-btn svg { width: 16px; height: 16px; }
+        .toggle { position: relative; width: 44px; height: 24px; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: var(--border); transition: .3s; border-radius: 24px; }
+        .toggle-slider:before { position: absolute; content: ""; height: 16px; width: 16px;
+            left: 4px; bottom: 4px; background-color: white; transition: .3s; border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .toggle input:checked + .toggle-slider { background-color: var(--accent); }
+        .toggle input:checked + .toggle-slider:before { transform: translateX(20px); }
+        .custom-form { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px;
+            padding: 24px; margin-top: 24px; display: none; }
+        .custom-form.open { display: block; }
+        .form-row { display: flex; gap: 12px; margin-bottom: 16px; }
+        .form-row input, .form-row select { padding: 10px 14px; border: 1px solid var(--border);
+            border-radius: 8px; background: var(--bg-primary); color: var(--text-primary); font-size: 0.95rem; }
+        .form-row input:focus, .form-row select:focus { outline: none; border-color: var(--accent); }
+        .form-row input { flex: 1; }
+        .form-row select { min-width: 150px; }
+        .form-actions { display: flex; gap: 12px; justify-content: flex-end; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Filter Lists</h1>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-primary" onclick="showAddFilter()">Add Filter List</button>
+                <button class="btn btn-secondary" onclick="updateAll()">Update All</button>
+            </div>
+        </div>
+
+        <div class="filter-list" id="filterList">
+            <!-- Populated by JavaScript -->
+        </div>
+
+        <div class="custom-form" id="customForm">
+            <h3 style="margin-bottom: 20px;">Add Custom Filter List</h3>
+            <div class="form-row">
+                <input type="text" id="filterName" placeholder="Name (e.g., My Custom List)">
+            </div>
+            <div class="form-row">
+                <input type="url" id="filterUrl" placeholder="URL (e.g., https://example.com/filters.txt)">
+            </div>
+            <div class="form-row">
+                <select id="filterType">
+                    <option value="adblock">Adblock Plus format</option>
+                    <option value="hosts">Hosts file format</option>
+                </select>
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-secondary" onclick="hideAddFilter()">Cancel</button>
+                <button class="btn btn-primary" onclick="addCustomFilter()">Add</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const filterList = document.getElementById('filterList');
+        const customForm = document.getElementById('customForm');
+
+        // Default filter lists
+        const defaultLists = [
+            { id: 'brave', name: 'Brave Filters', url: 'https://github.com/brave/brave-browser-lists/raw/master/brave-filter-list.txt', enabled: true, rules: 15000, lastUpdated: '2026-01-15', type: 'adblock', builtin: true },
+            { id: 'easylist', name: 'EasyList', url: 'https://easylist.to/easylist/easylist.txt', enabled: true, rules: 75000, lastUpdated: '2026-01-14', type: 'adblock', builtin: true },
+            { id: 'easyprivacy', name: 'EasyPrivacy', url: 'https://easylist.to/easylist/easyprivacy.txt', enabled: true, rules: 15000, lastUpdated: '2026-01-14', type: 'adblock', builtin: true },
+            { id: 'ublock', name: 'uBlock Filters', url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt', enabled: true, rules: 50000, lastUpdated: '2026-01-13', type: 'adblock', builtin: true },
+            { id: 'ublock-badware', name: 'uBlock Badware', url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/badware.txt', enabled: true, rules: 5000, lastUpdated: '2026-01-13', type: 'adblock', builtin: true },
+            { id: 'ublock-annoyances', name: 'uBlock Annoyances', url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/annoyances.txt', enabled: true, rules: 8000, lastUpdated: '2026-01-13', type: 'adblock', builtin: true },
+            { id: 'easylist-cookie', name: 'EasyList Cookie', url: 'https://easylist.to/easylist/easylist-cookie.txt', enabled: true, rules: 3000, lastUpdated: '2026-01-12', type: 'adblock', builtin: true },
+        ];
+
+        let customLists = [];
+
+        function renderFilters() {
+            const allLists = [...defaultLists, ...customLists];
+            filterList.innerHTML = allLists.map(list => `
+                <div class="filter-item">
+                    <div class="filter-info">
+                        <div class="filter-icon">📋</div>
+                        <div class="filter-details">
+                            <div class="filter-name">${escapeHtml(list.name)}${list.builtin ? ' <span style="font-size: 0.65rem; color: var(--accent);">Built-in</span>' : ''}</div>
+                            <div class="filter-meta">
+                                ${list.rules.toLocaleString()} rules • Updated ${list.lastUpdated}
+                                ${!list.builtin ? ` • <a href="${escapeHtml(list.url)}" target="_blank" style="color: var(--accent);">Source</a>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="filter-status">
+                        <span class="status-badge ${list.enabled ? 'status-enabled' : 'status-disabled'}">
+                            ${list.enabled ? 'Enabled' : 'Disabled'}
+                        </span>
+                        <div class="filter-actions">
+                            <label class="toggle">
+                                <input type="checkbox" ${list.enabled ? 'checked' : ''} onchange="toggleFilter('${list.id}', this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                            ${!list.builtin ? `
+                                <button class="icon-btn" title="Edit" onclick="editFilter('${list.id}')">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                    </svg>
+                                </button>
+                                <button class="icon-btn" title="Remove" onclick="removeFilter('${list.id}')">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <line x1="18" y1="6" x2="6" y2="18"/>
+                                        <line x1="6" y1="6" x2="18" y2="18"/>
+                                    </svg>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function toggleFilter(id, enabled) {
+            console.log('Toggle filter:', id, enabled);
+            const list = [...defaultLists, ...customLists].find(l => l.id === id);
+            if (list) {
+                list.enabled = enabled;
+                renderFilters();
+            }
+        }
+
+        function showAddFilter() {
+            customForm.classList.add('open');
+        }
+
+        function hideAddFilter() {
+            customForm.classList.remove('open');
+            document.getElementById('filterName').value = '';
+            document.getElementById('filterUrl').value = '';
+        }
+
+        function addCustomFilter() {
+            const name = document.getElementById('filterName').value.trim();
+            const url = document.getElementById('filterUrl').value.trim();
+            const type = document.getElementById('filterType').value;
+
+            if (!name || !url) return;
+
+            const id = 'custom-' + Date.now();
+            customLists.push({ id, name, url, enabled: true, rules: 0, lastUpdated: new Date().toISOString().split('T')[0], type, builtin: false });
+            hideAddFilter();
+            renderFilters();
+        }
+
+        function editFilter(id) {
+            console.log('Edit filter:', id);
+        }
+
+        function removeFilter(id) {
+            if (confirm('Remove this filter list?')) {
+                customLists = customLists.filter(l => l.id !== id);
+                renderFilters();
+            }
+        }
+
+        function updateAll() {
+            console.log('Update all filter lists');
+            // Would trigger update via IPC
+        }
+
+        // Initial render
+        renderFilters();
+    </script>
+</body>
+</html>
