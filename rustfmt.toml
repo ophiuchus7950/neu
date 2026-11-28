@@ -1,4 +1,4 @@
-# Rustfmt configuration for neu-browser
+# Rustfmt configuration for neu-browser (stable-compatible)
 
 # Edition
 edition = "2021"
@@ -7,72 +7,8 @@ edition = "2021"
 max_width = 100
 
 # Indentation
-indent_style = "Block"
 tab_spaces = 4
 hard_tabs = false
 
 # Newlines
 newline_style = "Unix"
-use_field_init_shorthand = true
-
-# Imports
-imports_granularity = "Crate"
-group_imports = "StdExternalCrate"
-imports_layout = "Vertical"
-
-# Formatting
-wrap_comments = true
-comment_width = 80
-normalize_doc_attributes = true
-format_strings = true
-format_code_in_doc_comments = true
-
-# Spacing
-space_before_brace = true
-space_after_comma = true
-space_around_operators = true
-space_inside_parens = false
-space_inside_brackets = false
-space_inside_braces = false
-
-# Braces
-brace_style = "SameLineWhere"
-empty_item_single_line = true
-fn_single_line = false
-struct_lit_single_line = true
-enum_lit_single_line = true
-where_single_line = false
-
-# Functions
-fn_params_layout = "Tall"
-fn_return_indent = "Block"
-
-# Generics
-generics_indent = "Block"
-
-# Match
-match_arm_leading_pipes = "Never"
-match_block_trailing_comma = true
-
-# Attributes
-attribute_style = "Outer"
-derive_place_on_new_line = true
-
-# Expressions
-chain_block_indent = true
-single_line_if_else_max_width = 50
-
-# Lists
-item_brace_style = "SameLineWhere"
-trailing_comma = "Vertical"
-
-# Modules
-module_system = "2018"
-
-# Other
-normalize_comments = true
-merge_derives = true
-merge_imports = true
-reorder_imports = true
-reorder_modules = true
-remove_nested_parens = true
