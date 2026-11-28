@@ -42,7 +42,6 @@ fn_single_line = false
 struct_lit_single_line = true
 enum_lit_single_line = true
 where_single_line = false
-match_block_trailing_comma = true
 
 # Functions
 fn_params_layout = "Tall"

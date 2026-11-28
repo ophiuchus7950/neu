@@ -165,7 +165,7 @@ impl Default for AdblockConfig {
             cosmetic_filtering: true,
             scriptlets: true,
             allowlist: Vec::new(),
-            extra_lists: Vec::new(),
+            extra_lists: vec!["easylist".into(), "easyprivacy".into()],
         }
     }
 }
