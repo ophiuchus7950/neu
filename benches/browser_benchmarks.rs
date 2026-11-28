@@ -8,7 +8,9 @@ use std::hint::black_box;
 use std::sync::Arc;
 use std::time::Instant;
 
-use neu_browser::adblock::{AdblockEngine, CosmeticPayload, EngineConfig, ListOrigin, ResolvedList};
+use neu_browser::adblock::{
+    AdblockEngine, CosmeticPayload, EngineConfig, ListOrigin, ResolvedList,
+};
 use neu_browser::config::Config;
 use neu_browser::protocol;
 
@@ -112,7 +114,10 @@ scriptlets = true
 
     let urls: Vec<(&str, &str)> = vec![
         ("https://ads.example.com/pixel.gif", "https://example.com/"),
-        ("https://www.google-analytics.com/analytics.js", "https://example.com/"),
+        (
+            "https://www.google-analytics.com/analytics.js",
+            "https://example.com/",
+        ),
         ("https://example.com/advert.png", "https://example.com/"),
         ("https://example.com/page", "https://example.org/"),
     ];

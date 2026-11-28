@@ -220,13 +220,7 @@ impl AdblockEngine {
     /// `request_type` uses the filter-list vocabulary: `document`, `script`,
     /// `image`, `stylesheet`, `font`, `media`, `xmlhttprequest`, `subdocument`,
     /// `websocket`, `ping`, `other`.
-    pub fn check(
-        &self,
-        url: &str,
-        source_url: &str,
-        request_type: &str,
-        method: &str,
-    ) -> Verdict {
+    pub fn check(&self, url: &str, source_url: &str, request_type: &str, method: &str) -> Verdict {
         if !self.is_enabled() || self.is_allowlisted(source_url) || self.is_allowlisted(url) {
             return Verdict::Allow;
         }

@@ -604,7 +604,9 @@ impl Browser {
             return self.config.browser.homepage.clone();
         }
 
-        if input.starts_with("neu://") || input.starts_with("http://") || input.starts_with("https://")
+        if input.starts_with("neu://")
+            || input.starts_with("http://")
+            || input.starts_with("https://")
         {
             return input.to_string();
         }
@@ -712,7 +714,9 @@ impl Browser {
     }
 
     fn record_visit(&mut self, url: &str, title: &str) {
-        if !self.config.browser.save_history || url.starts_with("neu://") || url.starts_with("http://neu.")
+        if !self.config.browser.save_history
+            || url.starts_with("neu://")
+            || url.starts_with("http://neu.")
         {
             return;
         }
@@ -745,8 +749,7 @@ impl Browser {
             shields: self.engine.is_enabled(),
             cosmetic: self.engine.cosmetic_enabled(),
             blocked: self.stats.snapshot().blocked,
-            allowlisted: active
-                .is_some_and(|t| self.engine.is_allowlisted(&t.info.url)),
+            allowlisted: active.is_some_and(|t| self.engine.is_allowlisted(&t.info.url)),
             bookmarks: self.bookmarks,
             mode: self.config.resources.mode,
             auto_rules: self.config.resources.auto.clone(),
@@ -886,11 +889,7 @@ pub fn create_window(event_loop: &tao::event_loop::EventLoop<AppEvent>, config: 
 }
 
 /// Errors that can only happen while wiring the chrome webview.
-fn build_chrome(
-    window: &Window,
-    shared: Rc<Shared>,
-    bounds: Rect,
-) -> Result<WebView> {
+fn build_chrome(window: &Window, shared: Rc<Shared>, bounds: Rect) -> Result<WebView> {
     let handler = Rc::clone(&shared);
     WebViewBuilder::new_as_child(window)
         .with_bounds(bounds)

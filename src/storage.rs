@@ -68,12 +68,7 @@ impl Storage {
     /// ponytail: whole history file is read, rewritten and renamed per visit,
     /// O(n) per navigation with an in-memory cap. Fine to ~10⁵ entries; past
     /// that, move to an append-only log and compact on start.
-    pub fn record_visit(
-        &self,
-        url: &str,
-        title: &str,
-        limit: usize,
-    ) -> Result<Vec<HistoryEntry>> {
+    pub fn record_visit(&self, url: &str, title: &str, limit: usize) -> Result<Vec<HistoryEntry>> {
         if !is_recordable(url) {
             return self.load_history();
         }
@@ -192,7 +187,9 @@ mod tests {
     fn repeated_visit_updates_in_place() {
         let (_dir, store) = temp_storage();
         store.record_visit("https://a.example/", "A", 100).unwrap();
-        store.record_visit("https://a.example/", "A renamed", 100).unwrap();
+        store
+            .record_visit("https://a.example/", "A renamed", 100)
+            .unwrap();
 
         let history = store.load_history().unwrap();
         assert_eq!(history.len(), 1);
@@ -215,7 +212,9 @@ mod tests {
     #[test]
     fn internal_pages_are_not_recorded() {
         let (_dir, store) = temp_storage();
-        store.record_visit("neu://settings/", "Settings", 100).unwrap();
+        store
+            .record_visit("neu://settings/", "Settings", 100)
+            .unwrap();
         assert!(store.load_history().unwrap().is_empty());
     }
 

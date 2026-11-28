@@ -117,7 +117,10 @@ impl Tab {
                 // subresource (script/image/xhr) blocking yet. Upgrade path:
                 // WebView2 `WebResourceRequested` filter on the controller,
                 // feeding the same `engine.check` with the real request type.
-                if engine.check(&target, &target, "document", "get").is_blocked() {
+                if engine
+                    .check(&target, &target, "document", "get")
+                    .is_blocked()
+                {
                     shared.push(Action::Blocked {
                         tab: id,
                         url: target,

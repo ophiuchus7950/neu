@@ -28,8 +28,12 @@ fn report(error: &neu_browser::error::Error) {
     {
         // Declared locally so this costs nothing on other platforms.
         extern "system" {
-            fn MessageBoxW(hwnd: *mut core::ffi::c_void, text: *const u16, caption: *const u16,
-                           kind: u32) -> i32;
+            fn MessageBoxW(
+                hwnd: *mut core::ffi::c_void,
+                text: *const u16,
+                caption: *const u16,
+                kind: u32,
+            ) -> i32;
         }
 
         let body = format!(
