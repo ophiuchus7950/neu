@@ -293,17 +293,8 @@
         // Load shortcuts from storage or use defaults
         let shortcuts = [];
 
-        async function loadShortcuts() {
-            try {
-                if (window.neu && window.neu.config) {
-                    const result = await window.neu.config.get('browser.shortcuts');
-                    if (result && Array.isArray(result)) {
-                        shortcuts = result;
-                    }
-                }
-            } catch (e) {
-                console.warn('Failed to load shortcuts:', e);
-            }
+        function loadShortcuts() {
+            // No config section backs shortcuts yet; use the defaults
             renderShortcuts();
         }
 
@@ -360,7 +351,9 @@
             try {
                 if (window.neu && window.neu.adblock) {
                     const stats = await window.neu.adblock.getStats();
-                    shieldsStatus.textContent = `Blocked ${stats.requestsBlocked.toLocaleString()} • Allowed ${stats.requestsAllowed.toLocaleString()}`;
+                    shieldsStatus.textContent = stats.enabled
+                        ? `Shields Up • ${(stats.requestsBlocked || 0).toLocaleString()} blocked`
+                        : 'Shields Down';
                 }
             } catch (e) {
                 shieldsStatus.textContent = 'Shields Up';
@@ -378,8 +371,9 @@
             const link = e.target.closest('a[href^="neu://"]');
             if (link) {
                 e.preventDefault();
-                // Would navigate via IPC
-                console.log('Navigate to:', link.href);
+                if (window.neu && window.neu.tab) {
+                    window.neu.tab.navigate(link.href);
+                }
             }
         });
     </script>

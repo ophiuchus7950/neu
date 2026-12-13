@@ -133,6 +133,7 @@ $dir = "dist/neu-browser-windows-x86_64"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 Copy-Item target/release/neu-browser.exe $dir
 Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md $dir
+Copy-Item install.ps1, install.cmd $dir
 Compress-Archive -Path $dir -DestinationPath "dist/neu-browser-windows-x86_64.zip"
 ```
 
@@ -144,7 +145,15 @@ git push origin v0.1.1
 ```
 
 The release workflow builds the zip and attaches it, along with the bare `neu-browser.exe`, to the
-GitHub release. macOS and Linux are not packaged: the code has branches for them but they are untested.
+GitHub release. The zip also ships `install.ps1`/`install.cmd`: double-clicking `install.cmd` (or
+running `install.ps1`) installs the exe to `%LOCALAPPDATA%\Programs\neu-browser` and creates a
+Desktop shortcut. The manual local equivalent after a build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+```
+
+macOS and Linux are not packaged: the code has branches for them but they are untested.
 
 ## CI/CD
 

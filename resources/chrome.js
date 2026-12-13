@@ -28,7 +28,12 @@
       address.value = state.url || "";
     }
 
-    el("shields").className = state.shields ? "b s" : "b";
+    var shieldsBtn = el("shields");
+    shieldsBtn.className = state.shields ? "b s" : "b";
+    shieldsBtn.title = "Shields " + (state.shields ? "up" : "down")
+      + (state.level ? " \u00b7 " + state.level : "")
+      + (state.blockScripts ? " \u00b7 scripts blocked" : "")
+      + (state.blockFingerprinting ? " \u00b7 fingerprinting blocked" : "");
     el("chipLabel").textContent =
       state.mode + " \u00b7 " + state.tabs.length + (state.tabs.length === 1 ? " tab" : " tabs");
     el("chip").className = state.tabs.length > 3 ? "chip o" : "chip";

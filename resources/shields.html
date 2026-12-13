@@ -50,7 +50,17 @@
             box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
         .toggle input:checked + .toggle-slider { background-color: var(--accent); }
         .toggle input:checked + .toggle-slider:before { transform: translateX(20px); }
+        .toggle input:disabled + .toggle-slider { opacity: 0.5; cursor: not-allowed; }
         .control-desc { font-size: 0.8rem; color: var(--text-muted); }
+        .stats-line { grid-column: 1 / -1; text-align: center; font-size: 0.75rem; color: var(--text-secondary); }
+        .level-picker { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .level-picker input { position: absolute; opacity: 0; pointer-events: none; }
+        .level-picker label { display: block; padding: 10px; text-align: center; font-size: 0.85rem; font-weight: 500;
+            cursor: pointer; background: var(--bg-primary); color: var(--text-secondary); transition: all 0.2s; }
+        .level-picker input:checked + label { background: var(--accent); color: white; }
+        .level-picker input:disabled + label { opacity: 0.5; cursor: not-allowed; }
+        .forced-note { font-size: 0.75rem; color: var(--warning); display: none; }
+        .forced .forced-note { display: block; }
         .divider { height: 1px; background: var(--border); margin: 8px 0; }
         .site-settings { padding: 0 20px 20px; }
         .section-title { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
@@ -94,111 +104,71 @@
                 <div class="stat-label">Blocked</div>
             </div>
             <div class="stat">
-                <div class="stat-value" id="statTrackers">0</div>
-                <div class="stat-label">Trackers</div>
+                <div class="stat-value" id="statChecked">0</div>
+                <div class="stat-label">Checked</div>
             </div>
+            <div class="stats-line" id="statsLine">Loading…</div>
         </div>
 
         <div class="controls">
             <div class="control-group">
                 <div class="control-label">
-                    <span class="control-name">Adblock</span>
-                    <span class="control-count" id="countAdblock">0</span>
+                    <span class="control-name">Shields</span>
                 </div>
                 <label class="toggle">
-                    <input type="checkbox" id="toggleAdblock" checked onchange="toggleSetting('adblock', this.checked)">
+                    <input type="checkbox" id="toggleShields" checked>
                     <span class="toggle-slider"></span>
                 </label>
-                <div class="control-desc">Block ads and malicious content</div>
+                <div class="control-desc" id="allowlistNote" hidden>This site is on the adblock allowlist</div>
             </div>
+
+            <div class="divider"></div>
 
             <div class="control-group">
                 <div class="control-label">
-                    <span class="control-name">Trackers & Ads</span>
-                    <span class="control-count" id="countTrackers">0</span>
+                    <span class="control-name">Blocking level</span>
                 </div>
-                <label class="toggle">
-                    <input type="checkbox" id="toggleTrackers" checked onchange="toggleSetting('trackers', this.checked)">
-                    <span class="toggle-slider"></span>
-                </label>
-                <div class="control-desc">Block trackers and analytics scripts</div>
+                <div class="level-picker" id="levelPicker">
+                    <input type="radio" name="level" id="levelStandard" value="standard">
+                    <label for="levelStandard">Standard</label>
+                    <input type="radio" name="level" id="levelAggressive" value="aggressive">
+                    <label for="levelAggressive">Aggressive</label>
+                </div>
+                <div class="control-desc">Aggressive applies stricter blocking to this site</div>
             </div>
 
-            <div class="control-group">
+            <div class="control-group" id="scriptsGroup">
                 <div class="control-label">
-                    <span class="control-name">Third-party Cookies</span>
-                    <span class="control-count" id="countCookies">0</span>
+                    <span class="control-name">Block Scripts</span>
                 </div>
                 <label class="toggle">
-                    <input type="checkbox" id="toggleCookies" checked onchange="toggleSetting('cookies', this.checked)">
+                    <input type="checkbox" id="toggleScripts">
                     <span class="toggle-slider"></span>
                 </label>
-                <div class="control-desc">Block cross-site tracking cookies</div>
+                <div class="control-desc">Block third-party scripts <span class="forced-note">forced on at this level</span></div>
             </div>
 
-            <div class="control-group">
+            <div class="control-group" id="fingerprintingGroup">
                 <div class="control-label">
-                    <span class="control-name">Fingerprinting</span>
-                    <span class="control-count" id="countFingerprinting">0</span>
+                    <span class="control-name">Block Fingerprinting</span>
                 </div>
                 <label class="toggle">
-                    <input type="checkbox" id="toggleFingerprinting" checked onchange="toggleSetting('fingerprinting', this.checked)">
+                    <input type="checkbox" id="toggleFingerprinting">
                     <span class="toggle-slider"></span>
                 </label>
-                <div class="control-desc">Prevent browser fingerprinting</div>
+                <div class="control-desc">Prevent browser fingerprinting <span class="forced-note">forced on at this level</span></div>
             </div>
 
-            <div class="control-group">
+            <div class="control-group" id="cosmeticGroup" hidden>
                 <div class="control-label">
                     <span class="control-name">Cosmetic Filters</span>
-                    <span class="control-count" id="countCosmetic">0</span>
+                    <span class="control-count" id="countCosmetic"></span>
                 </div>
                 <label class="toggle">
-                    <input type="checkbox" id="toggleCosmetic" checked onchange="toggleSetting('cosmetic', this.checked)">
+                    <input type="checkbox" id="toggleCosmetic">
                     <span class="toggle-slider"></span>
                 </label>
                 <div class="control-desc">Hide ad elements on pages</div>
-            </div>
-
-            <div class="control-group">
-                <div class="control-label">
-                    <span class="control-name">Scripts</span>
-                    <span class="control-count" id="countScripts">0</span>
-                </div>
-                <label class="toggle">
-                    <input type="checkbox" id="toggleScripts" onchange="toggleSetting('scripts', this.checked)">
-                    <span class="toggle-slider"></span>
-                </label>
-                <div class="control-desc">Block third-party scripts</div>
-            </div>
-
-            <div class="control-group">
-                <div class="control-label">
-                    <span class="control-name">HTTPS Upgrade</span>
-                </div>
-                <label class="toggle">
-                    <input type="checkbox" id="toggleHttps" checked onchange="toggleSetting('https', this.checked)">
-                    <span class="toggle-slider"></span>
-                </label>
-                <div class="control-desc">Upgrade connections to HTTPS</div>
-            </div>
-        </div>
-
-        <div class="site-settings">
-            <div class="section-title">Site Settings</div>
-            <div class="site-control">
-                <div class="site-control-info">
-                    <span class="site-control-name">Permissions</span>
-                    <span class="site-control-desc">Camera, microphone, location, notifications</span>
-                </div>
-                <button class="footer-btn footer-btn-secondary" style="padding: 8px 16px; font-size: 0.8rem;">Manage</button>
-            </div>
-            <div class="site-control">
-                <div class="site-control-info">
-                    <span class="site-control-name">Cookies</span>
-                    <span class="site-control-desc">Site data and permissions</span>
-                </div>
-                <button class="footer-btn footer-btn-secondary" style="padding: 8px 16px; font-size: 0.8rem;">Manage</button>
             </div>
         </div>
 
@@ -208,57 +178,6 @@
         </div>
     </div>
 
-    <script>
-        // Get site from URL parameter
-        const urlParams = new URLSearchParams(window.location.search);
-        const site = urlParams.get('site') || 'example.com';
-        document.getElementById('siteUrl').textContent = site;
-
-        // Load stats from adblock engine
-        async function loadStats() {
-            try {
-                if (window.neu && window.neu.adblock) {
-                    const filters = await window.neu.adblock.getFiltersForUrl('https://' + site);
-                    // Update counts based on filters
-                    updateCounts(filters.cosmeticFilters || [], filters.scriptlets || []);
-                }
-            } catch (e) {
-                console.warn('Failed to load shields stats:', e);
-            }
-        }
-
-        function updateCounts(cosmetic, scriptlets) {
-            // Update UI counts
-            document.getElementById('countAdblock').textContent = cosmetic.filter(f => !f.is_exception).length;
-            document.getElementById('countTrackers').textContent = scriptlets.length;
-            document.getElementById('countCosmetic').textContent = cosmetic.length;
-        }
-
-        function toggleSetting(name, enabled) {
-            console.log('Toggle', name, enabled);
-            if (window.neu && window.neu.adblock) {
-                // Would call adblock API
-            }
-        }
-
-        function closePanel() {
-            window.close();
-        }
-
-        function openSettings() {
-            if (window.neu && window.neu.tab) {
-                window.neu.tab.navigate('neu://settings?section=adblock');
-            }
-        }
-
-        function viewReport() {
-            if (window.neu && window.neu.tab) {
-                window.neu.tab.navigate('neu-adblock://report?site=' + encodeURIComponent(site));
-            }
-        }
-
-        // Initialize
-        loadStats();
-    </script>
+    <script src="shields.js"></script>
 </body>
 </html>

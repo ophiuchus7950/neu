@@ -105,8 +105,18 @@
             get: function(key) {
                 return window.neu.send('config.get', { key });
             },
-            set: function(key, value) {
-                return window.neu.send('config.set', { key, value });
+            set: function(section, field, value) {
+                return window.neu.send('config.set', { section, field, value });
+            },
+        },
+
+        // Shields API (per-site adblock/shields state)
+        shields: {
+            get: function() {
+                return window.neu.send('shields.getState', {});
+            },
+            set: function(field, value) {
+                return window.neu.send('shields.set', { field, value });
             },
         },
 

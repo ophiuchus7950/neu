@@ -903,12 +903,38 @@
                     </div>
                     <div class="setting-row">
                         <div class="setting-info">
+                            <div class="setting-label">Shields level</div>
+                            <div class="setting-description">Aggressive forces blocking of scripts and fingerprinting</div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="select-wrapper">
+                                <select id="adblockLevel">
+                                    <option value="standard">Standard</option>
+                                    <option value="aggressive">Aggressive</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
                             <div class="setting-label">Cosmetic filtering</div>
                             <div class="setting-description">Hide ad elements on pages</div>
                         </div>
                         <div class="setting-control">
                             <label class="toggle">
                                 <input type="checkbox" id="cosmeticFiltering" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-info">
+                            <div class="setting-label">Inject scriptlets</div>
+                            <div class="setting-description">Run scriptlet rules from filter lists</div>
+                        </div>
+                        <div class="setting-control">
+                            <label class="toggle">
+                                <input type="checkbox" id="scriptlets" checked>
                                 <span class="toggle-slider"></span>
                             </label>
                         </div>
@@ -1077,6 +1103,13 @@
             });
         });
 
+        // Honor ?section= deep links (e.g. neu://settings/?section=adblock)
+        const requestedSection = new URLSearchParams(window.location.search).get('section');
+        if (requestedSection) {
+            const target = document.querySelector(`.sidebar-item[data-section="${requestedSection}"]`);
+            if (target) target.click();
+        }
+
         // Font size slider
         const fontSizeSlider = document.getElementById('fontSize');
         const fontSizeValue = document.getElementById('fontSizeValue');
@@ -1095,20 +1128,30 @@
             });
         }
 
+        // Element id -> config section/field. Only these persist; other
+        // controls have no backing config yet and stay local.
+        const CONFIG_FIELDS = {
+            homepageUrl: ['browser', 'homepage'],
+            doNotTrack: ['browser', 'do_not_track'],
+            themeMode: ['window', 'theme'],
+            adblockEnabled: ['adblock', 'enabled'],
+            adblockLevel: ['adblock', 'level'],
+            cosmeticFiltering: ['adblock', 'cosmetic_filtering'],
+            scriptlets: ['adblock', 'scriptlets'],
+            blockThirdPartyScripts: ['adblock', 'block_scripts'],
+            blockFingerprinting: ['adblock', 'block_fingerprinting'],
+        };
+
         // Load settings from IPC
         async function loadSettings() {
             try {
                 if (window.neu && window.neu.config) {
-                    const config = await window.neu.config.get('browser');
-                    if (config) {
-                        // Apply config values
-                        console.log('Loaded config:', config);
-                    }
-
+                    const browserConfig = await window.neu.config.get('browser');
                     const adblockConfig = await window.neu.config.get('adblock');
-                    if (adblockConfig) {
-                        applyAdblockConfig(adblockConfig);
-                    }
+                    const windowConfig = await window.neu.config.get('window');
+                    applyBrowserConfig(browserConfig);
+                    applyAdblockConfig(adblockConfig);
+                    applyWindowConfig(windowConfig);
                 }
 
                 // Load adblock stats
@@ -1118,7 +1161,7 @@
                 }
 
                 // Load filter lists
-                loadFilterLists();
+                renderFilterLists();
 
                 // Load allowlist
                 loadAllowlist();
@@ -1128,16 +1171,37 @@
             }
         }
 
-        function applyAdblockConfig(config) {
-            const enabled = document.getElementById('adblockEnabled');
-            const cosmetic = document.getElementById('cosmeticFiltering');
-            const thirdParty = document.getElementById('blockThirdPartyScripts');
-            const fingerprinting = document.getElementById('blockFingerprinting');
+        function applyBrowserConfig(config) {
+            if (!config) return;
+            setValue('homepageUrl', config.homepage || 'https://search.brave.com');
+            setChecked('doNotTrack', config.do_not_track !== false);
+        }
 
-            if (enabled) enabled.checked = config.enabled !== false;
-            if (cosmetic) cosmetic.checked = config.cosmetic_filtering !== false;
-            if (thirdParty) thirdParty.checked = config.block_third_party_scripts === true;
-            if (fingerprinting) fingerprinting.checked = config.block_fingerprinting !== false;
+        function applyAdblockConfig(config) {
+            if (!config) return;
+            setChecked('adblockEnabled', config.enabled !== false);
+            setChecked('cosmeticFiltering', config.cosmetic_filtering !== false);
+            setChecked('scriptlets', config.scriptlets !== false);
+            setChecked('blockThirdPartyScripts', config.block_scripts === true);
+            setChecked('blockFingerprinting', config.block_fingerprinting === true);
+            setValue('adblockLevel', config.level || 'standard');
+            syncAggressiveState();
+        }
+
+        function applyWindowConfig(config) {
+            if (!config) return;
+            setValue('themeMode', config.theme || 'system');
+        }
+
+        // Aggressive level forces script/fingerprinting blocking on
+        function syncAggressiveState() {
+            const aggressive = getValue('adblockLevel') === 'aggressive';
+            ['blockThirdPartyScripts', 'blockFingerprinting'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.disabled = aggressive;
+                if (aggressive) el.checked = true;
+            });
         }
 
         function updateAdblockStats(stats) {
@@ -1148,27 +1212,16 @@
                 scriptlets: document.getElementById('statScriptlets')
             };
 
-            if (elements.blocked) elements.blocked.textContent = stats.requestsBlocked.toLocaleString();
-            if (elements.allowed) elements.allowed.textContent = stats.requestsAllowed.toLocaleString();
-            if (elements.cosmetic) elements.cosmetic.textContent = stats.cosmeticFilters.toLocaleString();
-            if (elements.scriptlets) elements.scriptlets.textContent = stats.scriptlets.toLocaleString();
+            if (elements.blocked) elements.blocked.textContent = (stats.requestsBlocked || 0).toLocaleString();
+            if (elements.allowed) elements.allowed.textContent = (Math.max(0, (stats.checked || 0) - (stats.requestsBlocked || 0))).toLocaleString();
+            if (elements.cosmetic) elements.cosmetic.textContent = (stats.selectorsInjected || 0).toLocaleString();
+            if (elements.scriptlets) elements.scriptlets.textContent = (stats.scriptletsInjected || 0).toLocaleString();
         }
 
         async function loadFilterLists() {
-            try {
-                if (window.neu && window.neu.adblock) {
-                    const result = await window.neu.adblock.getFiltersForUrl('https://example.com');
-                    renderFilterLists(result.cosmeticFilters || []);
-                }
-            } catch (e) {
-                // Fallback to defaults
-                renderFilterLists([
-                    { name: 'Brave Filters', enabled: true, rules: 15000 },
-                    { name: 'EasyList', enabled: true, rules: 75000 },
-                    { name: 'EasyPrivacy', enabled: true, rules: 15000 },
-                    { name: 'uBlock Filters', enabled: true, rules: 50000 },
-                ]);
-            }
+            // Filter list inventory is static for now; extra_lists from the
+            // adblock config are not editable here yet.
+            renderFilterLists();
         }
 
         function renderFilterLists(filters) {
@@ -1217,8 +1270,8 @@
         async function loadAllowlist() {
             try {
                 if (window.neu && window.neu.adblock) {
-                    const result = await window.neu.adblock.getAllowlist();
-                    renderAllowlist(result.allowlist || []);
+                    const list = await window.neu.adblock.getAllowlist();
+                    renderAllowlist(Array.isArray(list) ? list : []);
                 }
             } catch (e) {
                 renderAllowlist([]);
@@ -1236,8 +1289,8 @@
 
             container.innerHTML = allowlist.map(domain => `
                 <div class="filter-list" style="padding: 8px 0;">
-                    <span>${domain}</span>
-                    <button class="icon-btn" title="Remove" onclick="removeFromAllowlist('${domain}')">
+                    <span>${escapeHtml(domain)}</span>
+                    <button class="icon-btn" title="Remove" data-domain="${escapeHtml(domain)}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <line x1="18" y1="6" x2="6" y2="18"/>
                             <line x1="6" y1="6" x2="18" y2="18"/>
@@ -1245,6 +1298,16 @@
                     </button>
                 </div>
             `).join('');
+
+            container.querySelectorAll('button[data-domain]').forEach(button => {
+                button.addEventListener('click', () => removeFromAllowlist(button.dataset.domain));
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
         }
 
         function addToAllowlist() {
@@ -1305,7 +1368,68 @@
             }
         }
 
+        // Element value helpers
+        function setValue(id, value) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (el.type === 'checkbox') {
+                el.checked = value === true;
+            } else {
+                el.value = value;
+            }
+            if (id === 'accentColor') {
+                const preview = document.getElementById('accentPreview');
+                if (preview) preview.style.background = value;
+            }
+        }
+
+        function setChecked(id, value) {
+            const el = document.getElementById(id);
+            if (el && el.type === 'checkbox') el.checked = value === true;
+        }
+
+        function getValue(id) {
+            const el = document.getElementById(id);
+            if (!el) return null;
+            if (el.type === 'checkbox') return el.checked;
+            return el.value;
+        }
+
+        // Persist a control change to the matching config section
+        let debounceTimers = {};
+        function saveSetting(id, value) {
+            const mapping = CONFIG_FIELDS[id];
+            if (!mapping || !window.neu || !window.neu.config) return;
+
+            const [section, field] = mapping;
+            if (debounceTimers[id]) clearTimeout(debounceTimers[id]);
+            debounceTimers[id] = setTimeout(() => {
+                window.neu.config.set(section, field, value).catch(e => {
+                    console.warn('Failed to save setting:', id, e);
+                });
+            }, 300);
+        }
+
+        function initSaveHandlers() {
+            // Toggles and selects persist through the mapping above
+            Object.keys(CONFIG_FIELDS).forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('change', () => {
+                    if (id === 'adblockLevel') syncAggressiveState();
+                    saveSetting(id, getValue(id));
+                });
+            });
+
+            // Homepage saves on blur like an input field
+            const homepage = document.getElementById('homepageUrl');
+            if (homepage) {
+                homepage.addEventListener('blur', () => saveSetting('homepageUrl', homepage.value));
+            }
+        }
+
         // Initialize
+        initSaveHandlers();
         loadSettings();
 
         // Refresh adblock stats periodically

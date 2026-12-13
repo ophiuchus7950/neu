@@ -12,6 +12,9 @@
 
 mod tabs;
 
+#[cfg(windows)]
+mod net;
+
 pub use tabs::Tab;
 
 use std::cell::RefCell;
@@ -25,7 +28,10 @@ use tao::window::{Window, WindowBuilder};
 use wry::{Rect, WebView, WebViewBuilder};
 
 use crate::adblock::AdblockEngine;
-use crate::config::{AutoRules, Config, Paths, ResourceMode, CHROME_HEIGHT};
+use crate::config::{
+    AdblockConfig, AutoRules, BrowserConfig, Config, Paths, ResourceConfig, ResourceMode,
+    ShieldLevel, WindowConfig, CHROME_HEIGHT,
+};
 use crate::error::{Error, Result};
 use crate::state::{AdblockStats, MemoryTier, Priority, TabId, TabInfo};
 use crate::storage::Storage;
@@ -51,6 +57,18 @@ pub enum Action {
         tab: TabId,
         /// The command.
         command: ChromeCommand,
+    },
+    /// An internal page called the IPC bridge (`shields.*`, `adblock.*`, ...).
+    /// A `None` tab means the chrome webview sent it.
+    Ipc {
+        /// Sending tab, if it came from a page.
+        tab: Option<TabId>,
+        /// Request identifier echoed back to the caller.
+        id: String,
+        /// Namespaced method, for example `shields.set`.
+        method: String,
+        /// Call arguments.
+        params: serde_json::Value,
     },
     /// A tab started or finished loading a document.
     Load { tab: TabId, url: String },
@@ -189,6 +207,24 @@ pub enum PriorityKind {
     Net,
 }
 
+/// IPC envelope used by internal pages: `{type, id, method, params}`.
+#[derive(Debug, Deserialize)]
+struct IpcRequest {
+    /// Always `neu-ipc-request`; anything else is not ours.
+    #[serde(rename = "type")]
+    kind: String,
+    /// Request identifier, echoed in the response.
+    id: String,
+    /// Namespaced method, for example `shields.getState`.
+    method: String,
+    /// Call arguments.
+    #[serde(default)]
+    params: serde_json::Value,
+}
+
+/// Result of an IPC call, ready to post back to the requesting page.
+type IpcResult = std::result::Result<serde_json::Value, String>;
+
 /// Browser state shared with webview callbacks.
 pub struct Shared {
     actions: RefCell<VecDeque<Action>>,
@@ -217,6 +253,12 @@ struct ChromeState {
     loading: bool,
     shields: bool,
     cosmetic: bool,
+    /// Shield strictness level, `"standard"` or `"aggressive"`.
+    level: &'static str,
+    /// Third-party script blocking, as in effect (aggressive forces it on).
+    block_scripts: bool,
+    /// Anti-fingerprinting, as in effect.
+    block_fingerprinting: bool,
     blocked: u64,
     allowlisted: bool,
     bookmarks: usize,
@@ -368,6 +410,27 @@ impl Browser {
                     Ok(())
                 }
             }
+            Action::Ipc {
+                tab,
+                id,
+                method,
+                params,
+            } => {
+                // Same trust boundary as [`Action::Page`]: the chrome webview
+                // is always ours, but a tab must be on an internal page.
+                if let Some(tab) = tab {
+                    let internal = self
+                        .tabs
+                        .iter()
+                        .find(|t| t.id == tab)
+                        .is_some_and(|t| t.info.url.starts_with("neu://"));
+                    if !internal {
+                        tracing::warn!("page ipc rejected: not an internal page");
+                        return Ok(());
+                    }
+                }
+                self.handle_ipc(tab, id, method, params)
+            }
             Action::Load { tab, url } => {
                 let mut visit: Option<(String, String)> = None;
                 if let Some(t) = self.tab_mut(tab) {
@@ -404,8 +467,11 @@ impl Browser {
             }
             Action::Blocked { tab, url } => {
                 tracing::info!(%url, "navigation blocked");
+                // The page reads the blocked address from its query string.
+                let query = percent_encode(&url);
                 if let Some(t) = self.tab_mut(tab) {
-                    t.webview.load_url(&http_form("neu://blocked/"))?;
+                    t.webview
+                        .load_url(&http_form(&format!("neu://blocked/?url={query}")))?;
                 }
                 Ok(())
             }
@@ -584,6 +650,305 @@ impl Browser {
         }
     }
 
+    /// Serve one IPC call from an internal page and post the response back.
+    fn handle_ipc(
+        &mut self,
+        tab: Option<TabId>,
+        id: String,
+        method: String,
+        params: serde_json::Value,
+    ) -> Result<()> {
+        let result = match method.split_once('.') {
+            Some(("shields", "getState")) => Ok(self.shields_state()),
+            Some(("shields", "set")) => self.shields_set(&params),
+            Some(("adblock", "getStats")) => Ok(self.adblock_stats()),
+            Some(("adblock", "getFiltersForUrl")) => self.adblock_filters(&params),
+            Some(("adblock", "getAllowlist")) => Ok(serde_json::to_value(self.engine.allowlist())
+                .unwrap_or_default()),
+            Some(("adblock", "addAllowlist")) => self.allowlist_change(&params, true),
+            Some(("adblock", "removeAllowlist")) => self.allowlist_change(&params, false),
+            Some(("adblock", "isAllowlisted")) => self.is_allowlisted(&params),
+            Some(("config", "get")) => self.config_get(&params),
+            Some(("config", "set")) => self.config_set(&params),
+            Some(("tab", "navigate")) => self.ipc_tab_navigate(&params),
+            Some(("tab", "goBack")) => self.ipc_tab_command(ChromeCommand::Back),
+            Some(("tab", "goForward")) => self.ipc_tab_command(ChromeCommand::Forward),
+            Some(("tab", "reload")) => self.ipc_tab_command(ChromeCommand::Reload),
+            _ => Err(format!("unknown method: {method}")),
+        };
+        self.reply_ipc(tab, &id, result);
+        Ok(())
+    }
+
+    /// Current shields state, the shape `shields.getState` answers with.
+    fn shields_state(&self) -> serde_json::Value {
+        let active = self.tabs.get(self.active);
+        let snapshot = self.stats.snapshot();
+        serde_json::json!({
+            "enabled": self.engine.is_enabled(),
+            "level": self.engine.level().as_str(),
+            "blockScripts": self.engine.effective_block_scripts(),
+            "blockFingerprinting": self.engine.effective_fingerprinting(),
+            "cosmetic": self.engine.cosmetic_enabled(),
+            "scriptlets": self.engine.scriptlets_enabled(),
+            "site": active.map(|t| t.info.url.clone()).unwrap_or_default(),
+            "allowlisted": active.is_some_and(|t| self.engine.is_allowlisted(&t.info.url)),
+            "blocked": snapshot.blocked,
+            "checked": snapshot.checked,
+        })
+    }
+
+    /// Apply one shields toggle and persist it.
+    fn shields_set(&mut self, params: &serde_json::Value) -> IpcResult {
+        let Some(field) = params.get("field").and_then(serde_json::Value::as_str) else {
+            return Err("missing field".into());
+        };
+        let Some(value) = params.get("value") else {
+            return Err("missing value".into());
+        };
+        let toggle = |value: &serde_json::Value| value.as_bool();
+
+        match field {
+            "level" => {
+                let level = match value.as_str() {
+                    Some("standard") => ShieldLevel::Standard,
+                    Some("aggressive") => ShieldLevel::Aggressive,
+                    _ => return Err("level must be \"standard\" or \"aggressive\"".into()),
+                };
+                self.engine.set_level(level);
+                self.config.adblock.level = level;
+            }
+            "blockScripts" => match toggle(value) {
+                Some(on) => {
+                    self.engine.set_block_scripts(on);
+                    self.config.adblock.block_scripts = on;
+                }
+                None => return Err("blockScripts must be a boolean".into()),
+            },
+            "blockFingerprinting" => match toggle(value) {
+                Some(on) => {
+                    self.engine.set_fingerprinting(on);
+                    self.config.adblock.block_fingerprinting = on;
+                }
+                None => return Err("blockFingerprinting must be a boolean".into()),
+            },
+            "enabled" => match toggle(value) {
+                Some(on) => {
+                    self.engine.set_enabled(on);
+                    self.config.adblock.enabled = on;
+                }
+                None => return Err("enabled must be a boolean".into()),
+            },
+            "cosmetic" => match toggle(value) {
+                Some(on) => {
+                    self.engine.set_cosmetic(on);
+                    self.config.adblock.cosmetic_filtering = on;
+                }
+                None => return Err("cosmetic must be a boolean".into()),
+            },
+            other => return Err(format!("unknown shields field: {other}")),
+        }
+        self.save_config();
+        Ok(self.shields_state())
+    }
+
+    /// `adblock.getStats` payload, mirroring [`StatsSnapshot`].
+    fn adblock_stats(&self) -> serde_json::Value {
+        let snapshot = self.stats.snapshot();
+        serde_json::json!({
+            "checked": snapshot.checked,
+            "blocked": snapshot.blocked,
+            "requestsBlocked": snapshot.blocked,
+            "trackersBlocked": snapshot.blocked,
+            "redirectRulesMatched": 0,
+            "pagesWithCosmetics": snapshot.pages_with_cosmetics,
+            "selectorsInjected": snapshot.selectors_injected,
+            "scriptletsInjected": snapshot.scriptlets_injected,
+            "enabled": snapshot.enabled,
+        })
+    }
+
+    /// `adblock.getFiltersForUrl` payload.
+    fn adblock_filters(&mut self, params: &serde_json::Value) -> IpcResult {
+        let Some(url) = params.get("url").and_then(serde_json::Value::as_str) else {
+            return Err("missing url".into());
+        };
+        let payload = self.engine.cosmetic_for(url);
+        // The payload ships selectors as compiled CSS; strip it back apart.
+        let selectors: Vec<String> = payload
+            .css
+            .lines()
+            .map(|line| {
+                line.strip_suffix("{display:none !important}")
+                    .unwrap_or(line)
+                    .to_string()
+            })
+            .collect();
+        Ok(serde_json::json!({
+            "cosmeticSelectors": selectors,
+            "scriptletCount": usize::from(!payload.script.is_empty()),
+        }))
+    }
+
+    /// Add or remove one allowlist entry and persist the list.
+    fn allowlist_change(&mut self, params: &serde_json::Value, add: bool) -> IpcResult {
+        let Some(domain) = params.get("domain").and_then(serde_json::Value::as_str) else {
+            return Err("missing domain".into());
+        };
+        if add {
+            self.engine.allow(domain);
+        } else {
+            self.engine.disallow(domain);
+        }
+        self.config.adblock.allowlist = self.engine.allowlist();
+        self.save_config();
+        Ok(serde_json::json!({ "ok": true }))
+    }
+
+    /// `adblock.isAllowlisted` answer.
+    fn is_allowlisted(&self, params: &serde_json::Value) -> IpcResult {
+        let Some(url) = params.get("url").and_then(serde_json::Value::as_str) else {
+            return Err("missing url".into());
+        };
+        Ok(serde_json::Value::Bool(self.engine.is_allowlisted(url)))
+    }
+
+    /// One named config section, serialised.
+    fn config_section(&self, section: &str) -> std::result::Result<serde_json::Value, String> {
+        match section {
+            "browser" => serde_json::to_value(&self.config.browser),
+            "adblock" => serde_json::to_value(&self.config.adblock),
+            "resources" => serde_json::to_value(&self.config.resources),
+            "window" => serde_json::to_value(&self.config.window),
+            _ => return Err("unknown config section".into()),
+        }
+        .map_err(|error| error.to_string())
+    }
+
+    /// `config.get` answer.
+    fn config_get(&self, params: &serde_json::Value) -> IpcResult {
+        let Some(key) = params.get("key").and_then(serde_json::Value::as_str) else {
+            return Err("missing key".into());
+        };
+        self.config_section(key)
+    }
+
+    /// Replace one field of one config section, validating by round-trip.
+    fn config_set(&mut self, params: &serde_json::Value) -> IpcResult {
+        let Some(section) = params.get("section").and_then(serde_json::Value::as_str) else {
+            return Err("missing section".into());
+        };
+        let Some(field) = params.get("field").and_then(serde_json::Value::as_str) else {
+            return Err("missing field".into());
+        };
+        let Some(value) = params.get("value") else {
+            return Err("missing value".into());
+        };
+
+        let mut updated = self.config_section(section)?;
+        let Some(object) = updated.as_object_mut() else {
+            return Err("config section is not an object".into());
+        };
+        if !object.contains_key(field) {
+            return Err(format!("unknown config field: {field}"));
+        }
+        object.insert(field.to_string(), value.clone());
+
+        match section {
+            "browser" => {
+                self.config.browser = serde_json::from_value::<BrowserConfig>(updated)
+                    .map_err(|error| error.to_string())?;
+            }
+            "adblock" => {
+                self.config.adblock = serde_json::from_value::<AdblockConfig>(updated)
+                    .map_err(|error| error.to_string())?;
+            }
+            "resources" => {
+                self.config.resources = serde_json::from_value::<ResourceConfig>(updated)
+                    .map_err(|error| error.to_string())?;
+            }
+            "window" => {
+                self.config.window = serde_json::from_value::<WindowConfig>(updated)
+                    .map_err(|error| error.to_string())?;
+            }
+            _ => return Err("unknown config section".into()),
+        }
+
+        self.save_config();
+        // Settings pages change the engine through the config, so mirror the
+        // adblock section onto the live engine the way the UI toggles do.
+        if section == "adblock" {
+            match field {
+                "level" => self.engine.set_level(self.config.adblock.level),
+                "block_scripts" => {
+                    self.engine
+                        .set_block_scripts(self.config.adblock.block_scripts)
+                }
+                "block_fingerprinting" => self
+                    .engine
+                    .set_fingerprinting(self.config.adblock.block_fingerprinting),
+                "enabled" => self.engine.set_enabled(self.config.adblock.enabled),
+                "cosmetic_filtering" => {
+                    self.engine
+                        .set_cosmetic(self.config.adblock.cosmetic_filtering)
+                }
+                "scriptlets" => self
+                    .engine
+                    .set_scriptlets(self.config.adblock.scriptlets),
+                _ => {}
+            }
+        }
+        Ok(serde_json::json!({ "ok": true }))
+    }
+
+    /// Route a tab navigation request through the same path the chrome uses.
+    fn ipc_tab_navigate(&mut self, params: &serde_json::Value) -> IpcResult {
+        let Some(url) = params.get("url").and_then(serde_json::Value::as_str) else {
+            return Err("missing url".into());
+        };
+        match self.navigate(url) {
+            Ok(()) => Ok(serde_json::json!({ "ok": true })),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    /// Route a no-argument tab command through the chrome command path.
+    fn ipc_tab_command(&mut self, command: ChromeCommand) -> IpcResult {
+        match self.apply_command(command) {
+            Ok(()) => Ok(serde_json::json!({ "ok": true })),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    /// Post the response for one IPC call to the webview that asked for it.
+    fn reply_ipc(&self, tab: Option<TabId>, id: &str, result: IpcResult) {
+        let payload = match result {
+            Ok(value) => serde_json::json!({ "id": id, "result": value }),
+            Err(message) => serde_json::json!({ "id": id, "error": { "message": message } }),
+        };
+        // The whole envelope travels as one JSON string; pages JSON.parse it.
+        let Ok(json) = serde_json::to_string(&serde_json::json!({
+            "type": "neu-ipc-response",
+            "payload": payload,
+        })) else {
+            return;
+        };
+        let Ok(literal) = serde_json::to_string(&json) else {
+            return;
+        };
+        let script = format!("window.postMessage({literal}, '*');");
+
+        let target = match tab {
+            None => Some(&self.chrome),
+            Some(id) => self.tabs.iter().find(|t| t.id == id).map(|t| &t.webview),
+        };
+        if let Some(webview) = target {
+            if let Err(error) = webview.evaluate_script(&script) {
+                tracing::trace!(%error, "ipc reply failed");
+            }
+        }
+    }
+
     /// Resolve user input into a URL and load it in the active tab.
     pub fn navigate(&mut self, input: &str) -> Result<()> {
         let url = self.normalize(input);
@@ -748,6 +1113,9 @@ impl Browser {
             loading: active.is_some_and(|t| t.info.loading),
             shields: self.engine.is_enabled(),
             cosmetic: self.engine.cosmetic_enabled(),
+            level: self.engine.level().as_str(),
+            block_scripts: self.engine.effective_block_scripts(),
+            block_fingerprinting: self.engine.effective_fingerprinting(),
             blocked: self.stats.snapshot().blocked,
             allowlisted: active.is_some_and(|t| self.engine.is_allowlisted(&t.info.url)),
             bookmarks: self.bookmarks,
@@ -902,7 +1270,17 @@ fn build_chrome(window: &Window, shared: Rc<Shared>, bounds: Rect) -> Result<Web
         .with_ipc_handler(move |request: wry::http::Request<String>| {
             match serde_json::from_str::<ChromeCommand>(request.body()) {
                 Ok(command) => handler.push(Action::Chrome(command)),
-                Err(error) => tracing::warn!(%error, body = %request.body(), "bad chrome message"),
+                Err(error) => match serde_json::from_str::<IpcRequest>(request.body()) {
+                    Ok(ipc) if ipc.kind == "neu-ipc-request" => {
+                        handler.push(Action::Ipc {
+                            tab: None,
+                            id: ipc.id,
+                            method: ipc.method,
+                            params: ipc.params,
+                        });
+                    }
+                    _ => tracing::warn!(%error, body = %request.body(), "bad chrome message"),
+                },
             }
         })
         .with_url("neu://chrome/")

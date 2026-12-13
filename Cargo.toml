@@ -38,6 +38,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 
 # Utilities
 parking_lot = "0.12"
+# Scriptlet resources are shipped base64-encoded (adblock's own convention).
+base64 = "0.23"
 chrono = { version = "0.4", features = ["serde", "clock"] }
 directories = "5"
 url = "2.5"
@@ -50,6 +52,10 @@ windows = { version = "0.52", features = [
     "Win32_System_Com",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# webview2-com 0.30 is generated against the windows-core 0.56 lineage: the
+# `Interface` trait, PWSTR and HSTRING its API surface uses live there. The
+# crate is already in the tree via wry, so this adds no new builds.
+windows-core = "0.56"
 
 [dev-dependencies]
 tempfile = "3"

@@ -142,6 +142,27 @@ impl Default for BrowserConfig {
     }
 }
 
+/// Shield strictness level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ShieldLevel {
+    /// List rules plus sensible defaults.
+    #[default]
+    Standard,
+    /// Forces script blocking and anti-fingerprinting on everywhere.
+    Aggressive,
+}
+
+impl ShieldLevel {
+    /// Canonical name used in configuration and IPC.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Standard => "standard",
+            Self::Aggressive => "aggressive",
+        }
+    }
+}
+
 /// Adblock behaviour.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -152,6 +173,12 @@ pub struct AdblockConfig {
     pub cosmetic_filtering: bool,
     /// Inject scriptlet rules.
     pub scriptlets: bool,
+    /// Shield strictness.
+    pub level: ShieldLevel,
+    /// Block third-party scripts (shields).
+    pub block_scripts: bool,
+    /// Noise third-party fingerprinting (shields).
+    pub block_fingerprinting: bool,
     /// Per-site allowlist (registrable domains).
     pub allowlist: Vec<String>,
     /// Extra filter lists to load at start-up.
@@ -164,8 +191,15 @@ impl Default for AdblockConfig {
             enabled: true,
             cosmetic_filtering: true,
             scriptlets: true,
+            level: ShieldLevel::Standard,
+            block_scripts: false,
+            block_fingerprinting: true,
             allowlist: Vec::new(),
-            extra_lists: vec!["easylist".into(), "easyprivacy".into()],
+            extra_lists: vec![
+                "easylist".into(),
+                "easyprivacy".into(),
+                "quick-fixes".into(),
+            ],
         }
     }
 }

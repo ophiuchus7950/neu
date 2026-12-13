@@ -319,15 +319,16 @@
         }
 
         function updateStats(stats) {
-            document.getElementById('statBlocked').textContent = stats.requestsBlocked.toLocaleString();
-            document.getElementById('statAllowed').textContent = stats.requestsAllowed.toLocaleString();
-            document.getElementById('statCosmetic').textContent = stats.cosmeticFiltersApplied.toLocaleString();
-            document.getElementById('statScriptlets').textContent = stats.scriptletsInjected.toLocaleString();
-            document.getElementById('statRedirects').textContent = stats.redirectRulesMatched.toLocaleString();
-            document.getElementById('statFilters').textContent = stats.activeFilterLists;
+            const blocked = stats.requestsBlocked || 0;
+            const checked = stats.checked || 0;
+            document.getElementById('statBlocked').textContent = blocked.toLocaleString();
+            document.getElementById('statAllowed').textContent = Math.max(0, checked - blocked).toLocaleString();
+            document.getElementById('statCosmetic').textContent = (stats.selectorsInjected || 0).toLocaleString();
+            document.getElementById('statScriptlets').textContent = (stats.scriptletsInjected || 0).toLocaleString();
+            document.getElementById('statRedirects').textContent = (stats.redirectRulesMatched || 0).toLocaleString();
+            document.getElementById('statFilters').textContent = '--';
 
-            const total = stats.requestsBlocked + stats.requestsAllowed;
-            const rate = total > 0 ? ((stats.requestsBlocked / total) * 100).toFixed(1) : 0;
+            const rate = checked > 0 ? ((blocked / checked) * 100).toFixed(1) : 0;
             document.getElementById('statBlockRate').textContent = rate + '%';
 
             // Update uptime

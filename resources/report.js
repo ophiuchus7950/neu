@@ -23,30 +23,32 @@
     async function loadReport() {
         try {
             if (window.neu && window.neu.adblock) {
-                const result = await window.neu.adblock.getFiltersForUrl('https://' + currentSite);
-                renderReport(result);
+                const filters = await window.neu.adblock.getFiltersForUrl(
+                    currentSite.includes('://') ? currentSite : 'https://' + currentSite);
+                const stats = await window.neu.adblock.getStats();
+                renderReport(filters, stats);
             }
         } catch (e) {
             console.warn('Failed to load report:', e);
         }
     }
 
-    function renderReport(data) {
-        const cosmetic = data.cosmeticFilters || [];
-        const scriptlets = data.scriptlets || [];
+    function renderReport(filters, stats) {
+        const cosmeticSelectors = filters.cosmeticSelectors || [];
+        const blocked = stats.requestsBlocked || 0;
+        const checked = stats.checked || 0;
 
         // Update stats
-        updateStat('statBlocked', cosmetic.length);
-        updateStat('statAllowed', 0); // Would need separate data
-        updateStat('statCosmetic', cosmetic.length);
-        updateStat('statScriptlets', scriptlets.length);
-        updateStat('statRedirects', 0);
-        updateStat('statTotal', cosmetic.length + scriptlets.length);
+        updateStat('statBlocked', blocked);
+        updateStat('statAllowed', Math.max(0, checked - blocked));
+        updateStat('statCosmetic', cosmeticSelectors.length);
+        updateStat('statScriptlets', filters.scriptletCount || 0);
+        updateStat('statRedirects', stats.redirectRulesMatched || 0);
+        updateStat('statTotal', checked);
 
-        // Render tables
-        renderBlockedTable(cosmetic);
-        renderCosmeticTable(cosmetic);
-        renderScriptletTable(scriptlets);
+        // Render cosmetic filters table; the blocked/redirect/scriptlet
+        // tables keep their empty states (no per-request log in the API)
+        renderCosmeticTable(cosmeticSelectors);
     }
 
     function updateStat(id, value) {
@@ -54,59 +56,21 @@
         if (el) el.textContent = value.toLocaleString();
     }
 
-    function renderBlockedTable(items) {
-        const body = document.getElementById('blockedBody');
-        if (!body) return;
-
-        if (items.length === 0) {
-            body.innerHTML = '<tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No blocked requests recorded</p></td></tr>';
-            return;
-        }
-
-        body.innerHTML = items.map(item => `
-            <tr>
-                <td><span class="filter-type type-${item.is_exception ? 'cosmetic' : 'network'}">${item.is_exception ? 'Exception' : 'Blocked'}</span></td>
-                <td>${escapeHtml(item.selector || item.url || 'N/A')}</td>
-                <td>Filter List</td>
-                <td>${new Date().toLocaleTimeString()}</td>
-            </tr>
-        `).join('');
-    }
-
-    function renderCosmeticTable(items) {
+    function renderCosmeticTable(selectors) {
         const body = document.getElementById('cosmeticBody');
         if (!body) return;
 
-        if (items.length === 0) {
+        if (selectors.length === 0) {
             body.innerHTML = '<tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No cosmetic filters applied</p></td></tr>';
             return;
         }
 
-        body.innerHTML = items.map(item => `
+        body.innerHTML = selectors.map(selector => `
             <tr>
-                <td><span class="filter-type type-cosmetic">${item.is_exception ? 'Exception' : 'Hide'}</span></td>
-                <td>${escapeHtml(item.selector)}</td>
+                <td>${escapeHtml(selector)}</td>
+                <td><span class="filter-type type-cosmetic">Hide</span></td>
                 <td>Filter List</td>
-                <td>${new Date().toLocaleTimeString()}</td>
-            </tr>
-        `).join('');
-    }
-
-    function renderScriptletTable(items) {
-        const body = document.getElementById('scriptletBody');
-        if (!body) return;
-
-        if (items.length === 0) {
-            body.innerHTML = '<tr><td colspan="4" class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><p>No scriptlets injected</p></td></tr>';
-            return;
-        }
-
-        body.innerHTML = items.map(item => `
-            <tr>
-                <td><span class="filter-type type-scriptlet">${escapeHtml(item.name)}</span></td>
-                <td>${escapeHtml(item.args.join(', '))}</td>
-                <td>Filter List</td>
-                <td>${new Date().toLocaleTimeString()}</td>
+                <td>--</td>
             </tr>
         `).join('');
     }

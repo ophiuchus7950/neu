@@ -46,6 +46,14 @@ pub const CATALOGUE: &[FilterListSource] = &[
         url: "https://easylist.to/easylist/easyprivacy.txt",
         default_enabled: false,
     },
+    FilterListSource {
+        id: "quick-fixes",
+        title: "uBlock Origin – Quick fixes",
+        // jsDelivr mirrors uAssets and is reachable from networks where
+        // raw.githubusercontent.com is not.
+        url: "https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssets@master/filters/quick-fixes.txt",
+        default_enabled: true,
+    },
 ];
 
 /// Filter list text resolved for engine construction.
@@ -148,7 +156,23 @@ fn load_source(data_dir: &Path, source: &FilterListSource) -> Option<ResolvedLis
         });
     }
 
-    None
+    // Fresh profile: fetch the list once and cache it. A failure only costs
+    // rules, never the browser itself.
+    match refresh(data_dir, source) {
+        Ok(rules) => {
+            tracing::info!(list = source.title, rules, "downloaded filter list");
+            read_meaningful(&cached).map(|text| ResolvedList {
+                id: source.id.to_string(),
+                title: source.title.to_string(),
+                origin: ListOrigin::Cached,
+                text,
+            })
+        }
+        Err(error) => {
+            tracing::warn!(list = source.title, %error, "filter list unavailable");
+            None
+        }
+    }
 }
 
 fn load_custom(data_dir: &Path, id: &str) -> Option<ResolvedList> {
@@ -191,7 +215,7 @@ pub fn refresh(data_dir: &Path, source: &FilterListSource) -> Result<usize, Erro
     Ok(rules)
 }
 
-fn download(url: &str) -> Result<String, Error> {
+pub fn download(url: &str) -> Result<String, Error> {
     let response = ureq::get(url)
         .timeout(std::time::Duration::from_secs(30))
         .call()

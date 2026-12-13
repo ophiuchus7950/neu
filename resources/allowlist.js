@@ -5,11 +5,7 @@
     'use strict';
 
     // State
-    let domains = [
-        { domain: 'github.com', added: '2026-01-10' },
-        { domain: 'stackoverflow.com', added: '2026-01-12' },
-        { domain: 'localhost', added: '2026-01-01' },
-    ];
+    let domains = [];
 
     let allowlistEl = null;
     let domainInput = null;
@@ -18,7 +14,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         allowlistEl = document.getElementById('allowlist');
         domainInput = document.getElementById('domainInput');
-        renderAllowlist();
+        loadAllowlist();
 
         // Enter key to submit
         if (domainInput) {
@@ -27,6 +23,19 @@
             });
         }
     });
+
+    // Load the allowlist from the adblock engine
+    async function loadAllowlist() {
+        try {
+            if (window.neu && window.neu.adblock) {
+                const list = await window.neu.adblock.getAllowlist();
+                domains = (Array.isArray(list) ? list : []).map(d => ({ domain: d }));
+            }
+        } catch (e) {
+            console.warn('Failed to load allowlist:', e);
+        }
+        renderAllowlist();
+    }
 
     function renderAllowlist() {
         if (!allowlistEl) return;
@@ -52,7 +61,7 @@
                     <span class="allowlist-domain">${escapeHtml(d.domain)}</span>
                 </div>
                 <div class="allowlist-actions">
-                    <button class="icon-btn" title="Remove" onclick="removeDomain('${d.domain}')">
+                    <button class="icon-btn" title="Remove" data-domain="${escapeHtml(d.domain)}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <line x1="18" y1="6" x2="6" y2="18"/>
                             <line x1="6" y1="6" x2="18" y2="18"/>
@@ -61,6 +70,11 @@
                 </div>
             </div>
         `).join('');
+
+        // Remove buttons (data-domain + delegation, no inline string handlers)
+        allowlistEl.querySelectorAll('button[data-domain]').forEach(button => {
+            button.addEventListener('click', () => removeDomain(button.dataset.domain));
+        });
     }
 
     function escapeHtml(text) {
@@ -69,7 +83,7 @@
         return div.innerHTML;
     }
 
-    function addDomain() {
+    async function addDomain() {
         const domain = domainInput?.value?.trim()?.toLowerCase() || '';
         if (!domain) return;
 
@@ -85,28 +99,34 @@
             return;
         }
 
-        domains.push({ domain, added: new Date().toISOString().split('T')[0] });
-        if (domainInput) domainInput.value = '';
-        renderAllowlist();
-
-        // Send to adblock engine
-        if (window.neu && window.neu.adblock) {
-            window.neu.adblock.addAllowlist(domain);
+        try {
+            // Send to adblock engine
+            if (window.neu && window.neu.adblock) {
+                await window.neu.adblock.addAllowlist(domain);
+            }
+            domains.push({ domain });
+            if (domainInput) domainInput.value = '';
+            renderAllowlist();
+        } catch (e) {
+            console.warn('Failed to add domain:', domain, e);
         }
     }
 
-    function removeDomain(domain) {
+    async function removeDomain(domain) {
         if (confirm(`Remove ${domain} from allowlist?`)) {
-            domains = domains.filter(d => d.domain !== domain);
-            renderAllowlist();
-
-            if (window.neu && window.neu.adblock) {
-                window.neu.adblock.removeAllowlist(domain);
+            try {
+                if (window.neu && window.neu.adblock) {
+                    await window.neu.adblock.removeAllowlist(domain);
+                }
+                domains = domains.filter(d => d.domain !== domain);
+                renderAllowlist();
+            } catch (e) {
+                console.warn('Failed to remove domain:', domain, e);
             }
         }
     }
 
-    // Expose for inline handlers
+    // Expose for debugging
     window.addDomain = addDomain;
     window.removeDomain = removeDomain;
 })();

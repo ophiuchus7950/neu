@@ -146,16 +146,25 @@
     }
 
     function updateStats(stats) {
-        document.getElementById('statBlocked')?.textContent = stats.requestsBlocked.toLocaleString();
-        document.getElementById('statAllowed')?.textContent = stats.requestsAllowed.toLocaleString();
-        document.getElementById('statCosmetic')?.textContent = stats.cosmeticFiltersApplied.toLocaleString();
-        document.getElementById('statScriptlets')?.textContent = stats.scriptletsInjected.toLocaleString();
-        document.getElementById('statRedirects')?.textContent = stats.redirectRulesMatched.toLocaleString();
-        document.getElementById('statFilters')?.textContent = stats.activeFilterLists;
+        const blocked = stats.requestsBlocked || 0;
+        const checked = stats.checked || 0;
+        const statBlocked = document.getElementById('statBlocked');
+        const statAllowed = document.getElementById('statAllowed');
+        const statCosmetic = document.getElementById('statCosmetic');
+        const statScriptlets = document.getElementById('statScriptlets');
+        const statRedirects = document.getElementById('statRedirects');
+        const statFilters = document.getElementById('statFilters');
+        const statBlockRate = document.getElementById('statBlockRate');
 
-        const total = stats.requestsBlocked + stats.requestsAllowed;
-        const rate = total > 0 ? ((stats.requestsBlocked / total) * 100).toFixed(1) : 0;
-        document.getElementById('statBlockRate')?.textContent = rate + '%';
+        if (statBlocked) statBlocked.textContent = blocked.toLocaleString();
+        if (statAllowed) statAllowed.textContent = Math.max(0, checked - blocked).toLocaleString();
+        if (statCosmetic) statCosmetic.textContent = (stats.selectorsInjected || 0).toLocaleString();
+        if (statScriptlets) statScriptlets.textContent = (stats.scriptletsInjected || 0).toLocaleString();
+        if (statRedirects) statRedirects.textContent = (stats.redirectRulesMatched || 0).toLocaleString();
+        if (statFilters) statFilters.textContent = '--';
+
+        const rate = checked > 0 ? ((blocked / checked) * 100).toFixed(1) : 0;
+        if (statBlockRate) statBlockRate.textContent = rate + '%';
 
         // Mock tables
         renderTopDomains();

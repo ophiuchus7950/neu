@@ -108,6 +108,7 @@ scriptlets = true
         enabled: true,
         cosmetic: true,
         scriptlets: true,
+        resources: Vec::new(),
     })
     .expect("bench engine");
     let engine: Arc<AdblockEngine> = engine;

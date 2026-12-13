@@ -1,7 +1,7 @@
 //! Binary entry point: wires configuration, the adblock engine, storage and
 //! the event loop together, then runs until the window closes.
 
-use neu_browser::adblock::{resolve, AdblockEngine, EngineConfig};
+use neu_browser::adblock::{resolve, resolve_scriptlet_resources, AdblockEngine, EngineConfig};
 use neu_browser::browser::{create_window, AppEvent, Browser};
 use neu_browser::config::{Config, Paths};
 use neu_browser::error::Result;
@@ -74,13 +74,29 @@ fn run() -> Result<()> {
     // Build the protected adblock engine from the builtin list plus any extra
     // lists the user enabled. The engine is never rewritten or downscoped.
     let resolved = resolve(&paths.filter_dir(), &config.adblock.extra_lists);
+    // Scriptlet resources need a cold network fetch on first run. Never block
+    // window creation on that: fetch on a thread and fall back to an empty
+    // set when they are not ready — the cache still lands on disk, so the
+    // next launch picks them up.
+    let (resource_tx, resource_rx) = std::sync::mpsc::channel();
+    let scriptlet_dir = paths.data_dir.clone();
+    std::thread::spawn(move || {
+        let _ = resource_tx.send(resolve_scriptlet_resources(&scriptlet_dir));
+    });
+    let resources = resource_rx
+        .recv_timeout(std::time::Duration::from_secs(8))
+        .unwrap_or_default();
     let engine = AdblockEngine::build(EngineConfig {
         lists: resolved,
         allowlist: config.adblock.allowlist.clone(),
         enabled: config.adblock.enabled,
         cosmetic: config.adblock.cosmetic_filtering,
         scriptlets: config.adblock.scriptlets,
+        resources,
     })?;
+    engine.set_level(config.adblock.level);
+    engine.set_block_scripts(config.adblock.block_scripts);
+    engine.set_fingerprinting(config.adblock.block_fingerprinting);
 
     let store = Storage::new(paths.clone());
     let event_loop = EventLoopBuilder::<AppEvent>::with_user_event().build();

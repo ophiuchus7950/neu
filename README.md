@@ -9,10 +9,13 @@ Status: early development, built and tested on Windows (WebView2). The release b
 
 ## Download
 
-Get the newest build from [Releases](../../releases/latest). There is no installer and nothing else to fetch.
+Get the newest build from [Releases](../../releases/latest). Nothing else to fetch.
 
 1. Download `neu-browser-windows-x86_64.zip` (or the bare `neu-browser.exe`).
-2. Unzip anywhere and double-click `neu-browser.exe`.
+2. To install: unzip, then double-click `install.cmd` (or run `install.ps1`). It copies the exe to
+   `%LOCALAPPDATA%\Programs\neu-browser` and creates a **neu Browser** shortcut on your Desktop. No
+   admin rights needed.
+3. To run in place instead: unzip anywhere and double-click `neu-browser.exe`.
 
 Windows 10 and 11 already include the WebView2 runtime the browser renders with. On older Windows,
 run the [WebView2 installer](https://go.microsoft.com/fwlink/p/?LinkId=2124703) once. The binary is

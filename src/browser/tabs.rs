@@ -9,10 +9,11 @@ use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use parking_lot::Mutex;
 use tao::window::Window;
 use wry::{PageLoadEvent, WebView, WebViewBuilder};
 
-use super::{Action, ChromeCommand, Shared};
+use super::{Action, ChromeCommand, IpcRequest, Shared};
 use crate::adblock::AdblockEngine;
 use crate::error::{Error, Result};
 use crate::state::{MemoryTier, TabId, TabInfo};
@@ -103,9 +104,14 @@ impl Tab {
     ) -> Result<Self> {
         let info = TabInfo::blank(id, url);
 
+        // The document this tab is on. The navigation handler keeps it fresh
+        // so the network shield can attribute referer-less subrequests.
+        let document: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+
         let navigation = {
             let engine = Arc::clone(&engine);
             let shared = Rc::clone(&shared);
+            let document = Arc::clone(&document);
             move |target: String| {
                 // Internal pages are compiled in and always allowed.
                 if target.starts_with("neu://") || target.starts_with("http://neu.") {
@@ -113,10 +119,6 @@ impl Tab {
                 }
 
                 // Main-frame blocking: the engine decides, we only report.
-                // ponytail: navigation handler sees documents only, so no
-                // subresource (script/image/xhr) blocking yet. Upgrade path:
-                // WebView2 `WebResourceRequested` filter on the controller,
-                // feeding the same `engine.check` with the real request type.
                 if engine
                     .check(&target, &target, "document", "get")
                     .is_blocked()
@@ -128,11 +130,25 @@ impl Tab {
                     return false;
                 }
 
+                // Only allowed navigations count as the active document.
+                *document.lock() = Some(target.clone());
+
                 shared.push(Action::Url {
                     tab: id,
                     url: target,
                 });
                 true
+            }
+        };
+
+        let new_window = {
+            let shared = Rc::clone(&shared);
+            move |url: String| {
+                // Target=_blank and window.open become tabs instead of
+                // WebView2's own popup window. The URL is engine-observed, not
+                // page-claimed, so it rides the same channel the chrome uses.
+                shared.push(Action::Chrome(ChromeCommand::NewTab { url: Some(url) }));
+                false
             }
         };
 
@@ -174,21 +190,47 @@ impl Tab {
                     // before applying anything, so a website cannot drive the
                     // browser through this bridge.
                     Ok(command) => shared.push(Action::Page { tab: id, command }),
-                    Err(error) => tracing::warn!(%error, "bad page message"),
+                    Err(error) => {
+                        if let Ok(ipc) = serde_json::from_str::<IpcRequest>(request.body()) {
+                            if ipc.kind == "neu-ipc-request" {
+                                shared.push(Action::Ipc {
+                                    tab: Some(id),
+                                    id: ipc.id,
+                                    method: ipc.method,
+                                    params: ipc.params,
+                                });
+                                return;
+                            }
+                        }
+                        tracing::warn!(%error, "bad page message");
+                    }
                 }
             }
         };
 
-        let webview = WebViewBuilder::new_as_child(window)
+        let mut builder = WebViewBuilder::new_as_child(window)
             .with_url(url)
             .with_custom_protocol("neu".into(), protocol)
             .with_ipc_handler(ipc)
             .with_navigation_handler(navigation)
+            .with_new_window_req_handler(new_window)
             .with_on_page_load_handler(page_load)
             .with_document_title_changed_handler(title)
-            .with_hotkeys_zoom(true)
-            .build()
-            .map_err(Error::from)?;
+            .with_hotkeys_zoom(true);
+
+        // Anti-fingerprinting runs from the first byte of every document in
+        // the page's own main world. Initialization scripts only attach at
+        // build time, so the decision is snapshotted now.
+        if engine.fingerprinting_enabled() {
+            builder = builder
+                .with_initialization_script(crate::adblock::ANTI_FINGERPRINT_SCRIPT);
+        }
+
+        let webview = builder.build().map_err(Error::from)?;
+
+        // Network-layer shields ride on the WebView2 controller.
+        #[cfg(windows)]
+        crate::browser::net::attach(&webview, Arc::clone(&engine), Arc::clone(&document));
 
         Ok(Self {
             id,

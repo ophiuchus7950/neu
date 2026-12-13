@@ -56,7 +56,9 @@
                 const stats = await window.neu.adblock.getStats();
                 const shieldsStatus = document.getElementById('shieldsStatus');
                 if (shieldsStatus) {
-                    shieldsStatus.textContent = `Blocked ${stats.requestsBlocked.toLocaleString()} • Allowed ${stats.requestsAllowed.toLocaleString()}`;
+                    shieldsStatus.textContent = stats.enabled
+                        ? `Shields Up • ${(stats.requestsBlocked || 0).toLocaleString()} blocked`
+                        : 'Shields Down';
                 }
             }
         } catch (e) {

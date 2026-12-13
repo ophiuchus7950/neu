@@ -13,21 +13,26 @@
 //! Governing decisions are made entirely by the engine. In particular this
 //! module never inspects filter syntax and never second-guesses a match.
 
+mod antifp;
 mod lists;
+mod resources;
 
+pub use antifp::ANTI_FINGERPRINT_SCRIPT;
 pub use lists::{
     refresh, resolve, rule_count, FilterListSource, ListOrigin, ResolvedList, BUILTIN_LIST,
     CATALOGUE,
 };
+pub use resources::resolve as resolve_scriptlet_resources;
 
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::Arc;
 
 use adblock::lists::ParseOptions;
 use adblock::request::Request;
 use parking_lot::RwLock;
 
+use crate::config::ShieldLevel;
 use crate::error::{Error, Result};
 use crate::state::{AdblockStats, StatsSnapshot};
 
@@ -66,7 +71,8 @@ impl CosmeticPayload {
 }
 
 /// Configuration needed to build the engine.
-#[derive(Debug, Clone)]
+// Debug intentionally not derived: adblock's Resource type lacks it.
+#[derive(Clone)]
 pub struct EngineConfig {
     /// Lists to load.
     pub lists: Vec<ResolvedList>,
@@ -78,6 +84,8 @@ pub struct EngineConfig {
     pub cosmetic: bool,
     /// Enable scriptlets.
     pub scriptlets: bool,
+    /// Scriptlet resources (uBO scriptlets) the engine may inject.
+    pub resources: Vec<adblock::resources::Resource>,
 }
 
 /// The browser's adblock engine.
@@ -86,6 +94,12 @@ pub struct AdblockEngine {
     enabled: AtomicBool,
     cosmetic: AtomicBool,
     scriptlets: AtomicBool,
+    /// Shield strictness: 0 = standard, 1 = aggressive.
+    level: AtomicU8,
+    /// Third-party script blocking (shields).
+    block_scripts: AtomicBool,
+    /// Anti-fingerprinting noise (shields).
+    fingerprinting: AtomicBool,
     allowlist: RwLock<HashSet<String>>,
     stats: Arc<AdblockStats>,
     loaded: Vec<String>,
@@ -115,7 +129,10 @@ impl AdblockEngine {
             return Err(Error::Adblock("no filter lists could be loaded".into()));
         }
 
-        let engine = adblock::Engine::new_with_filter_set(filter_set);
+        let mut engine = adblock::Engine::new_with_filter_set(filter_set);
+        if !config.resources.is_empty() {
+            engine.use_resources(config.resources);
+        }
         let allowlist = config
             .allowlist
             .iter()
@@ -128,6 +145,9 @@ impl AdblockEngine {
             enabled: AtomicBool::new(config.enabled),
             cosmetic: AtomicBool::new(config.cosmetic),
             scriptlets: AtomicBool::new(config.scriptlets),
+            level: AtomicU8::new(0),
+            block_scripts: AtomicBool::new(false),
+            fingerprinting: AtomicBool::new(true),
             allowlist: RwLock::new(allowlist),
             stats: Arc::new(AdblockStats::new(config.enabled)),
             loaded,
@@ -186,6 +206,58 @@ impl AdblockEngine {
         self.scriptlets.store(enabled, Ordering::Relaxed);
     }
 
+    /// Current shield strictness level.
+    pub fn level(&self) -> ShieldLevel {
+        if self.level.load(Ordering::Relaxed) == 1 {
+            ShieldLevel::Aggressive
+        } else {
+            ShieldLevel::Standard
+        }
+    }
+
+    /// Set the shield strictness level.
+    pub fn set_level(&self, level: ShieldLevel) {
+        let raw = match level {
+            ShieldLevel::Standard => 0,
+            ShieldLevel::Aggressive => 1,
+        };
+        self.level.store(raw, Ordering::Relaxed);
+    }
+
+    /// Whether third-party script blocking is configured.
+    pub fn block_scripts_enabled(&self) -> bool {
+        self.block_scripts.load(Ordering::Relaxed)
+    }
+
+    /// Turn third-party script blocking on or off.
+    pub fn set_block_scripts(&self, enabled: bool) {
+        self.block_scripts.store(enabled, Ordering::Relaxed);
+    }
+
+    /// Whether anti-fingerprinting is configured.
+    pub fn fingerprinting_enabled(&self) -> bool {
+        self.fingerprinting.load(Ordering::Relaxed)
+    }
+
+    /// Turn anti-fingerprinting on or off.
+    pub fn set_fingerprinting(&self, enabled: bool) {
+        self.fingerprinting.store(enabled, Ordering::Relaxed);
+    }
+
+    /// Whether third-party script blocking is in effect.
+    ///
+    /// Aggressive forces it on regardless of the per-feature flag.
+    pub fn effective_block_scripts(&self) -> bool {
+        self.level() == ShieldLevel::Aggressive || self.block_scripts_enabled()
+    }
+
+    /// Whether anti-fingerprinting is in effect.
+    ///
+    /// Aggressive forces it on regardless of the per-feature flag.
+    pub fn effective_fingerprinting(&self) -> bool {
+        self.level() == ShieldLevel::Aggressive || self.fingerprinting_enabled()
+    }
+
     /// Current allowlist, sorted for stable display.
     pub fn allowlist(&self) -> Vec<String> {
         let mut list: Vec<String> = self.allowlist.read().iter().cloned().collect();
@@ -223,6 +295,13 @@ impl AdblockEngine {
     pub fn check(&self, url: &str, source_url: &str, request_type: &str, method: &str) -> Verdict {
         if !self.is_enabled() || self.is_allowlisted(source_url) || self.is_allowlisted(url) {
             return Verdict::Allow;
+        }
+
+        // Shield rule: Block Scripts is all-scripts, not third-party only —
+        // no script request reaches the engine while it is in effect.
+        if self.effective_block_scripts() && request_type.eq_ignore_ascii_case("script") {
+            self.stats.record_check(true);
+            return Verdict::Block;
         }
 
         let Ok(request) = Request::new(url, source_url, request_type, method) else {
@@ -333,6 +412,7 @@ mod tests {
             enabled: true,
             cosmetic: true,
             scriptlets: true,
+            resources: Vec::new(),
         })
         .expect("engine should build")
     }
@@ -444,5 +524,54 @@ mod tests {
             Some("example.co.uk")
         );
         assert_eq!(registrable_domain("not a url"), None);
+    }
+
+    #[test]
+    fn shield_level_blocks_all_scripts() {
+        let engine = engine("||ads.example.com^");
+        // Standard level without the flag: scripts pass.
+        assert_eq!(
+            engine.check(
+                "https://tracker.example.com/t.js",
+                "https://news.example.org/",
+                "script",
+                "get"
+            ),
+            Verdict::Allow
+        );
+        // The flag alone is enough.
+        engine.set_block_scripts(true);
+        assert_eq!(
+            engine.check(
+                "https://tracker.example.com/t.js",
+                "https://news.example.org/",
+                "script",
+                "get"
+            ),
+            Verdict::Block
+        );
+        // First-party scripts are blocked too: Block Scripts is all-scripts.
+        assert_eq!(
+            engine.check(
+                "https://news.example.org/app.js",
+                "https://news.example.org/",
+                "script",
+                "get"
+            ),
+            Verdict::Block
+        );
+        // Aggressive forces the flag back on even after it is cleared.
+        engine.set_block_scripts(false);
+        engine.set_level(crate::config::ShieldLevel::Aggressive);
+        assert_eq!(
+            engine.check(
+                "https://tracker.example.com/t.js",
+                "https://news.example.org/",
+                "script",
+                "get"
+            ),
+            Verdict::Block
+        );
+        assert!(engine.effective_fingerprinting());
     }
 }

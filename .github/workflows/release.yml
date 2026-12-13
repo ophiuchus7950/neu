@@ -39,6 +39,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           Copy-Item target/release/neu-browser.exe $dir
           Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md $dir
+          Copy-Item install.ps1, install.cmd $dir
           Compress-Archive -Path $dir -DestinationPath "dist/$name.zip"
 
       - name: Publish release
@@ -47,10 +48,12 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            Portable Windows build. No installer, no extra downloads.
+            Portable Windows build. A script installer, no setup wizard, no extra downloads.
 
             1. Download `neu-browser-windows-x86_64.zip` (or the bare `neu-browser.exe`).
-            2. Unzip anywhere and double-click `neu-browser.exe`.
+            2. Unzip and double-click `install.cmd`: it copies the exe to
+               `%LOCALAPPDATA%\Programs\neu-browser` and puts a `neu Browser` shortcut on your
+               Desktop. To run in place instead, just double-click `neu-browser.exe`.
 
             Requires the WebView2 runtime, which ships with Windows 10 and 11. On older
             versions run the [WebView2 installer](https://go.microsoft.com/fwlink/p/?LinkId=2124703)
