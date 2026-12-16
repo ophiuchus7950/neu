@@ -9,17 +9,16 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2_2, COREWEBVIEW2_WEB_RESOURCE_CONTEXT,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET,
+    ICoreWebView2_2, COREWEBVIEW2_WEB_RESOURCE_CONTEXT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH,
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE,
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING,
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET,
     COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET,
     COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST,
 };
 use webview2_com::{take_pwstr, WebResourceRequestedEventHandler};
-use windows_core::{w, HSTRING, Interface, PWSTR};
+use windows_core::{w, Interface, HSTRING, PWSTR};
 use wry::{WebView, WebViewExtWindows};
 
 use crate::adblock::AdblockEngine;
@@ -30,11 +29,7 @@ use crate::adblock::AdblockEngine;
 /// tab's navigation handler; subrequests without a referer are attributed to
 /// it. Everything is best-effort: if the controller cannot be reached the tab
 /// simply loads unshielded, the way the engine already degrades elsewhere.
-pub fn attach(
-    webview: &WebView,
-    engine: Arc<AdblockEngine>,
-    document: Arc<Mutex<Option<String>>>,
-) {
+pub fn attach(webview: &WebView, engine: Arc<AdblockEngine>, document: Arc<Mutex<Option<String>>>) {
     let controller = webview.controller();
     // SAFETY: COM property read on the live controller, on the UI thread.
     let Ok(core) = (unsafe { controller.CoreWebView2() }) else {

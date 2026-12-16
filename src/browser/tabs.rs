@@ -222,8 +222,7 @@ impl Tab {
         // the page's own main world. Initialization scripts only attach at
         // build time, so the decision is snapshotted now.
         if engine.fingerprinting_enabled() {
-            builder = builder
-                .with_initialization_script(crate::adblock::ANTI_FINGERPRINT_SCRIPT);
+            builder = builder.with_initialization_script(crate::adblock::ANTI_FINGERPRINT_SCRIPT);
         }
 
         let webview = builder.build().map_err(Error::from)?;

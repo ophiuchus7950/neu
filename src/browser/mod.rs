@@ -663,8 +663,9 @@ impl Browser {
             Some(("shields", "set")) => self.shields_set(&params),
             Some(("adblock", "getStats")) => Ok(self.adblock_stats()),
             Some(("adblock", "getFiltersForUrl")) => self.adblock_filters(&params),
-            Some(("adblock", "getAllowlist")) => Ok(serde_json::to_value(self.engine.allowlist())
-                .unwrap_or_default()),
+            Some(("adblock", "getAllowlist")) => {
+                Ok(serde_json::to_value(self.engine.allowlist()).unwrap_or_default())
+            }
             Some(("adblock", "addAllowlist")) => self.allowlist_change(&params, true),
             Some(("adblock", "removeAllowlist")) => self.allowlist_change(&params, false),
             Some(("adblock", "isAllowlisted")) => self.is_allowlisted(&params),
@@ -880,21 +881,17 @@ impl Browser {
         if section == "adblock" {
             match field {
                 "level" => self.engine.set_level(self.config.adblock.level),
-                "block_scripts" => {
-                    self.engine
-                        .set_block_scripts(self.config.adblock.block_scripts)
-                }
+                "block_scripts" => self
+                    .engine
+                    .set_block_scripts(self.config.adblock.block_scripts),
                 "block_fingerprinting" => self
                     .engine
                     .set_fingerprinting(self.config.adblock.block_fingerprinting),
                 "enabled" => self.engine.set_enabled(self.config.adblock.enabled),
-                "cosmetic_filtering" => {
-                    self.engine
-                        .set_cosmetic(self.config.adblock.cosmetic_filtering)
-                }
-                "scriptlets" => self
+                "cosmetic_filtering" => self
                     .engine
-                    .set_scriptlets(self.config.adblock.scriptlets),
+                    .set_cosmetic(self.config.adblock.cosmetic_filtering),
+                "scriptlets" => self.engine.set_scriptlets(self.config.adblock.scriptlets),
                 _ => {}
             }
         }
